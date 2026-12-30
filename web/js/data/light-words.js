@@ -1,0 +1,8 @@
+// The sets of lights of both games are named in Japanese. These are the words that come back most,
+// so that the names can be read; what is not here stays as it is.
+const WORDS = [['[デフォルト]', 'Default: '], ['【デフォルト】', 'Default: '], ['[共通]', 'Shared: '], ['[ボス]', 'Boss: '], ['[デモ]', 'Cutscene: '], ['デフォルト', 'Default'], ['昼の影', 'Day, in the shade'], ['夏の昼', 'Summer day'], ['昼', 'Day'], ['夜', 'Night'], ['夕方', 'Evening'], ['夕焼け', 'Sunset'], ['朝', 'Morning'], ['宇宙の星', 'Star in space'], ['宇宙', 'Space'], ['水中', 'Underwater'], ['溶岩', 'Lava'], ['マグマ', 'Magma'], ['洞窟', 'Cave'], ['室内', 'Indoors'], ['屋内', 'Indoors'], ['城', 'Castle'], ['砂漠', 'Desert'], ['森', 'Forest'], ['雪', 'Snow'], ['氷', 'Ice'], ['海', 'Sea'], ['幽霊船', 'Ghost ship '], ['赤', 'red'], ['青', 'blue'], ['緑', 'green'], ['黄', 'yellow'], ['明るい', 'bright'], ['暗い', 'dark'], ['明', 'bright'], ['暗', 'dark'], ['影', 'shade'], ['戦闘', 'battle'], ['（', ' ('], ['）', ')'], ['下', ' below'], ['上', ' above'], ['中', ' inside'], ['レッドブルーパネル', 'Red and blue panels'], ['エッグプラネット', 'Egg planet'], ['エデン', 'Eden'], ['新エデン', 'New Eden'], ['どら焼き', 'dorayaki'], ['ミステリーゾーン', 'Mystery zone'], ['オタキング', 'King Kaliente'], ['ディノパックン', 'Dino Piranha'], ['クッパ', 'Bowser'], ['クッパJr', 'Bowser Jr.'], ['プラネット', ' planet'], ['ギャラクシー', ' galaxy'], ['ステージ', ' stage'], ['工場', 'Factory'], ['天文台', 'Observatory'], ['オープニング', 'Opening'], ['エンディング', 'Ending'], ['テレサ', 'Boo'], ['ハチ', 'Bee'], ['ヨッシー', 'Yoshi']].sort((a, b) => b[0].length - a[0].length);
+const WIDE = /[Ａ-Ｚａ-ｚ０-９]/g;
+export function lightTitle(name) {
+  let s = String(name || '').replace(WIDE, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)); for (const [a, b] of WORDS) s = s.replaceAll(a, b);
+  return s.replace(/\s+/g, ' ').replace(/\( /g, '(').trim();
+}

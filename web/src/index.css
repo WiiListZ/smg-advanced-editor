@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@source "./";
+
+@custom-variant dark (&:is(.dark *));
+/* Windows lower than 900 px: Home switches to its compact layout so it fits without scrolling. */
+@custom-variant short (@media (max-height: 899px));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-brand: var(--brand);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, monospace;
+  --animate-in: enter 150ms ease-out;
+  --animate-out: exit 140ms ease-in forwards;
+}
+
+:root {
+  --radius: 0.5rem;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.185 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.2 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.26 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.24 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --accent: oklch(0.27 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.63 0.21 25);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.9 0 0 / 45%);
+  --sidebar: oklch(0.17 0 0);
+  --brand: oklch(0.97 0 0);
+  --success: oklch(0.72 0.17 150);
+  --warning: oklch(0.8 0.15 85);
+  color-scheme: dark;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html, body, #root { height: 100%; }
+  body { @apply bg-background text-foreground antialiased; margin: 0; overflow: hidden; font-size: 13px; user-select: none; }
+  html[data-font="game"] body, html[data-font="game"] .font-sans { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  input, textarea { user-select: text; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: oklch(1 0 0 / 12%); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@keyframes enter { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes exit { to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* Elements created by the 3D viewport outside React */
+.marquee { position: absolute; display: none; border: 1px solid oklch(0.65 0.18 255); background: oklch(0.65 0.18 255 / 15%); pointer-events: none; }
+.world-map-tag { position: absolute; left: 0; top: 0; white-space: nowrap; border-radius: 4px; background: rgb(0 0 0 / 62%); padding: 1px 6px; font-size: 11px; line-height: 16px; color: #fff; }
+.world-map-tag[data-tag="galaxy"] { font-weight: 600; } .world-map-tag:is([data-tag="lock"], [data-tag="hidden"]) { color: #cbd5e1; font-size: 10px; } .world-map-tag[data-tag="number"] { background: none; font-family: ui-monospace, monospace; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.titlebar-drag { -webkit-app-region: no-drag; }
+
+/* Notifications stay clickable while a dialog is open: a modal dialog turns pointer events off on
+   the body, and the toaster lives outside the dialog. Clicks on them do not close the dialog (see
+   DialogContent's onInteractOutside). Toasts that are leaving keep sonner's own setting. */
+[data-sonner-toast]:not([data-removed="true"]):not([data-visible="false"]) { pointer-events: auto; }
+
+/* While an object is dragged out of its window, the window lets the 3D view through. */
+:root[data-dragging] body { pointer-events: auto !important; }
+:root[data-dragging] :is([role="dialog"], [data-modal-overlay]) { opacity: 0; pointer-events: none !important; }
+
+/* The code editor: colours of what is written, and the wavy line under a mistake. */
+.code-box pre i { font-style: normal; }
+.code-box .c { color: #7f8a99; } .code-box .s { color: #a8d79a; } .code-box .n, .code-box .v { color: #e6b07a; } .code-box .k { color: #c5a2ee; }
+.code-box .e { color: #f0c674; } .code-box .l { color: #79c0ff; } .code-box .f { color: #82d2ce; } .code-box .p { color: #d798b8; }
+.code-wrong, .code-doubt { background: repeat-x bottom 1px left 0 / 6px 3px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='M0 2.5 1.5.8 3 2.5 4.5.8 6 2.5' fill='none' stroke='%23f87171'/%3E%3C/svg%3E"); }
+.code-doubt { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='3'%3E%3Cpath d='M0 2.5 1.5.8 3 2.5 4.5.8 6 2.5' fill='none' stroke='%23fbbf24'/%3E%3C/svg%3E"); }

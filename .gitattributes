@@ -1,0 +1,5 @@
+# The same line ends on every computer, so that builds and tests see the same text.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.bin binary

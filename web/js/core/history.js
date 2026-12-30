@@ -1,0 +1,62 @@
+// Undo and redo for every editor. A target is anything with snapshot(), restore(snapshot) and
+// touch(): tables, archives, message files and loose files all follow this. settle(), when there is one, puts it in
+// order after an edit.
+// Bytes a step keeps alive: files that are not the same ones before and after it.
+const weightOf = (before, after) => before.reduce((n, b, i) => { const a = after[i]; if (b instanceof Uint8Array) return n + (b === a ? 0 : b.length); if (!b?.files || !a?.files) return n; const now = new Set(a.files.map((f) => f.data)); return n + b.files.reduce((m, f) => m + (f.data && !now.has(f.data) ? f.data.length : 0), 0); }, 0);
+const MOST = 512 * 1024 * 1024;
+
+export class History {
+  #joined = null;
+  constructor(onChange) { this.undoStack = []; this.redoStack = []; this.saved = null; this.onChange = onChange; this.limit = 200; this.version = 0; }
+  get top() { return this.undoStack.at(-1) || null; }
+  get dirty() { return this.top !== this.saved; }
+  /** Is there a step that changed it? */
+  has(target) { return [...this.undoStack, ...this.redoStack].some((e) => e.targets.includes(target)); }
+  /** Runs fn and records what it changed in the targets. Same `merge` key: one undo step. */
+  edit(label, targets, fn, merge = null) {
+    targets = [...new Set(targets)].filter(Boolean);
+    const before = targets.map((t) => t.snapshot());
+    let result;
+    try { result = fn(); for (const t of targets) t.settle?.(); } catch (e) { targets.forEach((t, i) => t.restore(before[i])); throw e; }
+    const step = { label, targets, before, after: targets.map((t) => t.snapshot()), merge };
+    for (const t of targets) t.touch();
+    if (this.#joined) this.#joined.push(step); else this.#push(step);
+    return result;
+  }
+  #push(step) {
+    const { label, targets, before, after, merge } = step, last = this.top;
+    if (merge && last && last.merge === merge && last !== this.saved && !this.redoStack.length && targets.every((t) => last.targets.includes(t))) last.after = last.targets.map((t, i) => (targets.includes(t) ? after[targets.indexOf(t)] : last.after[i]));
+    else { this.undoStack.push({ ...step, weight: weightOf(before, after) }); this.#trim(); }
+    this.redoStack = []; this.version++;
+    this.onChange?.(label);
+  }
+  /** Everything fn edits becomes one undo step, with the name and the merge key of the last edit. When fn fails, nothing of it stays. */
+  join(fn) {
+    if (this.#joined) return fn(); const steps = this.#joined = []; let result;
+    try { result = fn(); } catch (e) { for (const s of steps.reverse()) s.targets.forEach((t, i) => { t.restore(s.before[i]); t.touch(); }); throw e; } finally { this.#joined = null; }
+    if (!steps.length) return result; const targets = [...new Set(steps.flatMap((s) => s.targets))], first = (t) => { const s = steps.find((x) => x.targets.includes(t)); return s.before[s.targets.indexOf(t)]; }, final = (t) => { const s = steps.findLast((x) => x.targets.includes(t)); return s.after[s.targets.indexOf(t)]; }, { label, merge } = steps.at(-1);
+    this.#push({ label, targets, before: targets.map(first), after: targets.map(final), merge }); return result;
+  }
+  /** Everything done after a step (null: from the beginning) becomes one undo step: for work that has to wait in between. */
+  fold(from, label) {
+    const at = from ? this.undoStack.indexOf(from) + 1 : 0, steps = this.undoStack.slice(at); if ((from && !at) || steps.length < 2 || steps.slice(0, -1).includes(this.saved)) return;
+    const all = steps.flatMap((s) => s.steps || [s]), last = steps.at(-1), one = { label, merge: null, steps: all, targets: [...new Set(all.flatMap((s) => s.targets))], weight: steps.reduce((n, s) => n + (s.weight || 0), 0) }; this.undoStack.splice(at, steps.length, one); if (this.saved === last) this.saved = one; this.version++; this.onChange?.(label);
+  }
+  // Painting a big model makes steps of many megabytes: the oldest ones go first.
+  #trim() { let sum = this.undoStack.reduce((n, e) => n + (e.weight || 0), 0); while (this.undoStack.length > this.limit || (sum > MOST && this.undoStack.length > 10)) sum -= this.undoStack.shift().weight || 0; }
+  #apply(from, to, side) {
+    const e = from.pop();
+    if (!e) return null;
+    for (const s of !e.steps ? [e] : side === 'before' ? e.steps.toReversed() : e.steps) s.targets.forEach((t, i) => { t.restore(s[side][i]); t.touch(); });
+    to.push(e); this.version++;
+    this.onChange?.(e.label);
+    return e;
+  }
+  undo() { return this.#apply(this.undoStack, this.redoStack, 'before'); }
+  redo() { return this.#apply(this.redoStack, this.undoStack, 'after'); }
+  endMerge() { if (this.top) this.top.merge = null; }
+  markSaved() { this.saved = this.top; this.endMerge(); }
+  /** Forgets the steps that touched something that is about to be read again. */
+  drop(target) { if (![...this.undoStack, ...this.redoStack].some((e) => e.targets.includes(target) || e.targets.some((t) => t.doc === target))) return; const dirty = this.dirty; this.clear(); if (dirty) this.saved = {}; }
+  clear() { this.undoStack = []; this.redoStack = []; this.saved = null; this.version++; this.onChange?.(''); }
+}

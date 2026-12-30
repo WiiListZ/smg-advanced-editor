@@ -1,0 +1,71 @@
+// Names of BCSV columns, recovered by hashing the texts of the games' own code and comparing them
+// with the column hashes of every table of both games.
+export const FIELD_NAMES = `
+AbekobeGalaxy AccelRateToBckPos ActionName ActionSe ActionType ActorAnimName AllSoundStopFrame AncientExcavationGalaxy
+AnimCameraEndFrame AnimCameraName AnimCameraStartFrame AnimName AppearPowerStarObj ArciveName AreaLightName AreaShapeNo AstroDome
+AstroGalaxy BankProgNo BankProgNoName BattleShipGalaxy BckName BckName1st BckName2nd BckName3rd BckStartFrame BeatRatio
+BeltConveyerExGalaxy BendMaxDegree Bgm BgmFadeStep BgmIdName BgmName BgmStateNo BgmWipeoutFrame BigTree2Galaxy BigWaterFallGalaxy
+BindHeight Binder BloomFlag BlurAlpha BlurFadeInStep BlurFadeOutStep BlurOffset BlurTotalStep Bone BpkName BreakDownPlanetGalaxy
+BrkName BtkName BtpName BvaName CalcGravity Callback CameraMoveIntensity CameraMoveSpeed CameraSetId CameraShakeDistance
+CameraShakeName CameraShakeNameFar CameraShakeNameMiddle CameraStartType CameraStopType CameraTargetCastID CameraTargetName
+Camera_id Camera_through CannonFleetGalaxy CastID CastID0 CastID1 CastID2 CastID3 CastID4 CastID5 CastID6 CastID7 CastID8 CastID9
+CastId CastName CastName0 CastName1 CastName2 CastName3 CastName4 CastName5 CastName6 CastName7 CastName8 CastName9 CastNum
+ChallengeGliderGalaxy ChangeBgmIdName0 ChangeBgmIdName1 ChangeBgmIdName2 ChangeBgmIdName3 ChangeBgmIdName4 ChangeBgmState0 ChangeBgmState1 ChangeBgmState2 ChangeBgmState3 ChangeBgmState4 Child ChildObjId
+ChildRoomGalaxy ClassName ClippingGroupId CloseGameFlag CloseStageName CloseStageScenarioNo Cloud CloudGardenGalaxy CocoonExGalaxy
+Collision CollisionName CollisionParts ColorChange ColumnKey Comet CometAppearMedalNum CometLimitTimer CommonPath_ID
+ContinueAnimEnd CosmosGardenGalaxy Count CtrlJointNumMax CubeBubbleExLv1Galaxy CubeBubbleExLv2Galaxy DamagePop DamageRush
+DarkRoomGalaxy Data DegreeMax DegreeMaxHL DegreeMaxHR DegreeMaxV DegreeMaxVertical DemoGroupId DemoName DemoSkip DepthLow
+DigMineGalaxy DimensionBigCastleGalaxy DistanceFar DistanceInvalid DistanceMin DistanceNear Distant DrawOrder DropLength
+DropOffsetX DropOffsetY DropOffsetZ DropStart Dummy EffectBetweenOffset EffectName EggStarGalaxy EnName EndDirMaxDegree EndFrame
+EndLocalDirX EndLocalDirY EndLocalDirZ EnergyLv0 EnergyLv1 EnergyLv2 EnvColor EpilogueDemoStage EventNo EventType FaceCtrl
+FactoryGalaxy FarClip FarClipDistance FarLimitRate FileCacheSize FileSelect Fire FireColor FishTunnelGalaxy Fix FlagName FlagType
+FlipPanelExGalaxy FloaterOtaKingGalaxy Floor_code FlowerHighlandGalaxy Follow FollowId FollowScale FootNumMax
+ForceLowScenarioName0 ForceLowScenarioName1 ForceLowScenarioName2 ForceLowScenarioName3 ForceLowScenarioName4
+ForceLowScenarioName5 ForceLowScenarioName6 ForceLowScenarioName7 Friction FrontSize GalaxyName GeneratorID GhostConveyorGalaxy
+GoroRockGalaxy GrandStarNo Gravity Gravity_type GroupId GroupName GuardAppearNumLv0 GuardAppearNumLv1 GuardAppearNumLv2
+GuardOffsetLv0 GuardOffsetLv1 GuardOffsetLv2 HandyRush HeavenlyBeachGalaxy HeavensDoorGalaxy HellProminenceGalaxy HideFlyMeter
+HighA HighB HighG HighR HipDropRush HitSensorNumMax HomeCenterGalaxy Homing HoneyBeeExGalaxy HoneyBeeKingdomGalaxy
+HoneyBeeVillageGalaxy Hopper Horror Ice IceVolcanoGalaxy IconOffsetX IconOffsetY Index IndirectFlag IndirectScale InitFunction
+Interpolate IntoBeat InvalidMove InvalidateClipping Inverse IsBgmStop IsBreakCrystal IsContinuous IsFixRoot IsHidden IsPrepare
+IsRight IsStopSceneForHitEffect IsSubRoute IslandFleetGalaxy ItemInfoName Joint JointName JumpRush JungleGliderGalaxy
+KachikochiLavaGalaxy KingOfKingsGalaxy KoopaBattleVs1Galaxy KoopaBattleVs2Galaxy KoopaBattleVs3Galaxy KoopaJrLv2Galaxy
+KoopaJrShipLv1Galaxy Label LandEffect LayerP1 LevelNum LibraryRoom Life LifeMax LightAffectValue LightID LineEnd LineEndRadius
+LineStart LineStartRadius LocalRotateX LocalRotateY LocalRotateZ LoopActionName LoopBeat LoopEndSample LoopStartSample LowA LowB
+LowFlag LowG LowR LuigiModeTimer MadnessOnimasuGalaxy MagicGalaxy MainPartName MainPartStep MapParts_ID MarioFaceShipGalaxy
+MarioNo MarioOnMarioGalaxy Material MemoryRoadGalaxy MessageId Metal MiddleFlag MiniatureName Model ModelName MokumokuValleyGalaxy
+MoveConditionType MultiBgmName MysteryCandyGalaxy Name NamePlatePosX NamePlatePosY NamePlatePosZ NearLimitRate NewOpenSignY
+NoShadow Normal NormalEnemyAttack ObjName Obj_ID Obj_arg0 Obj_arg1 Obj_arg2 Obj_arg3 Obj_arg4 Obj_arg5 Obj_arg6 Obj_arg7
+OceanFloaterLandGalaxy OceanPhantomCaveGalaxy OceanRingGalaxy OffsetX OffsetY OffsetY0 OffsetY1 OffsetZ OmoteuLandGalaxy
+OrScenarioNo OrStageName P1 PadMoveType PadRumbleDistance PadRumbleName PadRumbleNameFar PadRumbleNameMiddle PadStartType
+PadStopType Param00 Param00F32 Param00Int Param00Str Param00VecX Param00VecY Param00VecZ Param01 Param01F32 Param02 Param03
+ParamEscapeFromPlayer ParamName ParamScale ParamType ParamWalkToPlayer ParentID ParentId ParentName PartName PartsIndex
+PartsTypeName Path_ID PeachCastleFinalGalaxy PeachCastleGalaxy PeachCastleGardenGalaxy PhantomGalaxy PitchChangeType PlanetName
+IsColorChange StreamIndex WorldIndex PointIndex PointIndexA PointIndexB PointNum PointPosIndex PointPosX PointPosY PointPosZ Pos0 Pos1 Pos2 Pos3 Pos4 Pos5 Pos6 Pos7
+Pos8 PosName PosOffsetX PosOffsetY PosOffsetZ PositionX PositionY PositionZ Power PowerStarId PowerStarNum PowerStarType PressType
+Priority PrmColor PushOff QuicksandGalaxy Radius RailIDLv0 RailIDLv1 RailIDLv2 Range RateValue ReactionName RebindTimer
+RecoverFlyMeter RedBlueExGalaxy ResetWallGravity ResourceName ReturnBgm ReturnType ReverseKingdomGalaxy Rock RotateAccelType
+RotateAngle RotateAxis RotateSpeed RotateStopTime RotateType RotateX RotateY RotateZ Rumble SW_A SW_APPEAR SW_AWAKE SW_B SW_DEAD
+SW_PARAM SW_SLEEP SandClockGalaxy Scale ScaleMax ScaleMin ScaleValue ScaleX ScaleY ScaleZ ScenarioName ScenarioNo SceneNo
+SelectingActionName Sensor SensorBody SensorBody2 SensorHeight SensorMin SensorName SensorType ShadowType ShapeModelNo ShowModel
+SideOffset SideSize SignMotionType SizeUpRate SizeX SizeY SizeZ SkullSharkGalaxy SnowCapsuleGalaxy Sound SoundId SoundIdName
+SoundLabel SoundName SoundType Sound_code SpeedLv0 SpeedLv1 SpeedLv2 SpinCatch SpiralRadius SpiralRot StaffRollGalaxy StageName
+StageScenarioNo StageType StarCreekGalaxy StarDustGalaxy StartFrame StartType StateName StateStep StepAdjust StepEnd StepFix
+StepStorm StopSceneFrame StreamName SubPartName SubPartTotalStep SubPoint SupportJointName00 SurfingLv1Galaxy SurfingLv2Galaxy
+SuspendFlag SwitchA SwitchB SwitchMoveBlockGalaxy SwitchName SwitchNo SyncShow SystemSe TamakoroExLv1Galaxy TamakoroExLv2Galaxy
+TamakoroPlanetGalaxy TamakoroSliderGalaxy TearDropGalaxy Teresa TeresaLabyrinthGalaxy TeresaMario2DGalaxy TeresaThru
+ThunderFleetGalaxy TiltPress TimeSheetName TimerSwitchingPlatformGalaxy Tornado TotalStep TransX TransY TransZ
+TransformationExGalaxy PitchChangeArg1 PitchChangeArg2 PitchChangeArg3 PitchChangeArg4 VolumeChangeArg1 VolumeChangeArg2 VolumeChangeArg3 VolumeChangeArg4 TriLegLv1Galaxy TriggerName TriggerType TropicalResortGalaxy TwisterTowerGalaxy Type
+UnderGroundDangeonGalaxy UniqueName UpperFlag0 UpperFlag1 UseTimeKeepDemo UseType Valid Validity ViewGroupId Visible Volume
+VolumeChangeType VolumeCut VolumeEnd VolumeStart VsKoopaGravityGalaxy VsKoopaJrLv1Galaxy VsKoopaJrLv3Galaxy VsKoopaLv1Galaxy
+VsKoopaLv3Galaxy WaitUserInputFlag Wall_code WanwanFactoryGalaxy WatchedEventNo WaterFlag WaterInOutFx WaterInOutRush WaveArcName
+WhiteSnowGalaxy WipeFrame WipeName WipeType WorldMap01Galaxy WorldMap02Galaxy WorldMap03Galaxy WorldMap04Galaxy WorldMap05Galaxy
+WorldMap06Galaxy WorldMap07Galaxy WorldMap08Galaxy WorldNo Yoshi YosshiHomeGalaxy ZoneName angleA angleB attribute axis.X axis.Y
+axis.Z camendint camera_id camint camtype closed comment dir_x dir_y dir_z dist eflag.enableEndErpFrame eflag.enableErpFrame
+en_name end_frame evfrm evpriority flag.antibluroff flag.collisionoff flag.lofserpoff flag.nofovy flag.noreset flag.subjectiveoff
+fovy gflag.camendint gflag.enableEndErpFrame gflag.thru gndint group_name id interpole jp_name l_id loffset loffsetv lower lplay
+mCameraID mGoods0 mGoods1 mGoodsJoint0 mGoodsJoint1 mSound mSoundSize name no num1 num2 parent path_arg0 path_arg1 path_arg2
+path_arg3 path_arg4 path_arg5 path_arg6 path_arg7 play_frame pnt0_x pnt0_y pnt0_z pnt1_x pnt1_y pnt1_z pnt2_x pnt2_y pnt2_z
+point_arg0 point_arg1 point_arg2 point_arg3 point_arg4 point_arg5 point_arg6 point_arg7 pos_x pos_y pos_z pushdelay pushdelaylow
+roll rx ry rz scale_x scale_y scale_z start_frame string sx sy sz tx ty type udown up.X up.Y up.Z uplay upper usage version
+vpanaxis.X vpanaxis.Y vpanaxis.Z vpanuse woffset.X woffset.Y woffset.Z wpoint.X wpoint.Y wpoint.Z
+`.trim().split(/\s+/);
