@@ -158,7 +158,7 @@ export class Viewport extends EventTarget {
       if (!this.#zoneVisible(inst)) continue;
       const zm = this.instanceMatrix(inst);
       for (const l of zone.lists) {
-        const on = this.#layerShown(inst, l.layer), shown = this.show[l.kind] && on;
+        const on = this.#layerShown(inst, l.layer), shown = this.show[l.kind] && on && !(this.noStarts && l.kind === 'start');
         for (const row of l.table.rows) {
           const key = `${inst.key}|${rowId(row)}`, was = old.get(key);
           const e = was || { key };
@@ -289,7 +289,11 @@ export class Viewport extends EventTarget {
     const job = this.prepare(list).then(() => { for (const m of list) m.userData.waiting = false; this.warming.delete(job); this.dirty = true; if (!this.warming.size) this.emit('drawable'); }); this.warming.add(job);
   }
   /** Resolves when these meshes can be drawn without waiting for their shaders. */
-  prepare(meshes) { return this.renderer.compileAsync({ traverse: (fn) => meshes.forEach(fn), traverseVisible() {} }, this.camera, this.scene).catch(() => {}); }
+  prepare(meshes) {
+    // three's own compileAsync never ends when a material is given up meanwhile, for example by opening something else.
+    let left; try { left = this.renderer.compile({ traverse: (fn) => meshes.forEach(fn), traverseVisible() {} }, this.camera, this.scene); } catch { return Promise.resolve(); } const all = this.renderer.properties, end = performance.now() + 15000;
+    return new Promise((done) => { const look = () => { for (const m of [...left]) { const p = all.get(m).currentProgram; if (!p || p.isReady()) left.delete(m); } if (left.size && performance.now() < end) setTimeout(look, 10); else done(); }; look(); });
+  }
   // Things without a model: a small marker in the colour of their kind.
   #marks(marks) {
     this.markList = [];
@@ -456,6 +460,8 @@ export class Viewport extends EventTarget {
   starOf(e) { for (const { ScenarioNo: n } of this.stage?.scenarios?.rows || []) if (this.stage.layerOn(e.zone.name, e.layer, n) && e.inst.layers.every(([z, l]) => this.stage.layerOn(z, l, n))) return n; return 0; }
   setIsolated(zone) { this.isolated = zone; this.sync(); }
   setShow(kind, on) { this.show[kind] = on; this.sync(); }
+  /** The figures at the start points are not there in the game: away with them while a camera is looked through. */
+  hideStarts(on) { if (!!this.noStarts === on) return; this.noStarts = on; this.sync(); }
   setView(v) { this.view = v; this.kcl.layer(); this.dirty = true; }
   setPlaying(on) { this.playing = on; this.dirty = true; this.emit('playing', on); }
   setMode(mode) { this.mode = mode; if (mode !== 'select') this.gizmo.setMode(mode); this.#attachGizmo(); }
@@ -468,7 +474,7 @@ export class Viewport extends EventTarget {
   refreshCollision() { this.kcl.layer(); this.dirty = true; }
   /** What the left button does instead of selecting and moving things (painting collision, drawing a shape):
    *  { type, cursor, quiet, down(ev), move(ev, down), up(ev, down), hover(ev), alt(ev), menu(ev) }, or null. quiet: no marks and lines meanwhile. */
-  setTool(tool) { this.tool = tool; this.fly.setCursor(tool?.cursor || ''); this.kcl.outline(null); if (this.hover) { this.hover = null; this.#highlight(); this.emit('hover', null); } this.setQuiet(this.quiet); this.kcl.layer(); this.#attachGizmo(); this.dirty = true; }
+  setTool(tool) { this.tool = tool; this.fly.onWheel = tool?.wheel || null; this.fly.setCursor(tool?.cursor || ''); this.kcl.outline(null); if (this.hover) { this.hover = null; this.#highlight(); this.emit('hover', null); } this.setQuiet(this.quiet); this.kcl.layer(); this.#attachGizmo(); this.dirty = true; }
   /** Something of a tool held by the arrows: { at, start(), move(delta), end(delta) } with the change as a matrix. */
   setHold(hold) { this.hold = hold; this.#attachGizmo(); }
 
@@ -764,6 +770,7 @@ export class Viewport extends EventTarget {
       const d = down; down = null;
       this.boxEl.style.display = 'none';
       if (d?.grip) this.rig.release();
+      if (d?.tool) d.tool.cancel?.();
       if (d?.slide && d.moved) this.#commit({ list: d.slide }, 'Move');
       if (!this.gizmo.dragging) this.fly.enabled = true;
     };

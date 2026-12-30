@@ -17,6 +17,8 @@ import { StarsPanel } from "./level/StarsPanel";
 import { CamerasPanel } from "./level/CamerasPanel";
 import { IntroFrame, IntroTimeline, PictureFrame } from "./level/IntroTimeline";
 import { BAR, useIntroOpen } from "@/app/intro";
+import { playCamera, usePlayOpen } from "@/app/play-camera";
+import { CameraBar } from "./level/CameraBar";
 import { useShotCapture } from "@/app/shot-capture";
 import { CaptureBar } from "./level/CaptureBar";
 import { useCollision } from "@/app/collision";
@@ -37,7 +39,7 @@ const PAGES = [
 ] as const;
 
 export function LevelView() {
-  const intro = useIntroOpen(), at = useCollision(), solid = !at.stage && !!at.entry; // the collision of an object takes the place of the lists
+  const intro = useIntroOpen(), cameras = usePlayOpen(), at = useCollision(), solid = !at.stage && !!at.entry; // the collision of an object takes the place of the lists
   const page = PAGES.find((t) => t[0] === ed.levelTab), Panel = (page || TABS.find((t) => t[0] === ed.levelTab))?.[4] || Outliner, bad = ed.problems.filter((p) => p.level !== "info").length;
   return (
     <div className="flex h-full flex-col">
@@ -55,7 +57,7 @@ export function LevelView() {
           <div className="min-h-0 flex-1" data-level-panel={solid ? "collision" : ed.levelTab}>{solid ? <CollisionPanel /> : <Panel />}</div>
         </ResizablePanel>
         <ResizableHandle />
-        <ResizablePanel defaultSize={57} minSize={30} className="flex min-w-0 flex-col"><Canvas />{intro > 0 && <IntroTimeline />}</ResizablePanel>
+        <ResizablePanel defaultSize={57} minSize={30} className="flex min-w-0 flex-col"><Canvas />{intro > 0 ? <IntroTimeline /> : cameras > 0 && <CameraBar />}</ResizablePanel>
         <ResizableHandle />
         <ResizablePanel defaultSize={23} minSize={16} className="flex min-w-0 flex-col bg-sidebar">
           <div className="flex h-9 shrink-0 items-center border-b px-4 text-xs font-medium text-muted-foreground">Inspector</div>
@@ -71,7 +73,7 @@ function PageHead({ label, Icon, text }: { label: string; Icon: any; text: strin
   return <div className="flex h-10 shrink-0 items-center gap-1.5 border-b pl-1.5 pr-3" data-level-page><Hint title="Back to the galaxy" text="Shows the list of everything again (Esc)."><Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label="Back to the galaxy" data-page-close onClick={() => ed.setLevelTab("outline")}><ArrowLeft /></Button></Hint><Icon className="size-4 shrink-0 text-muted-foreground" /><Hint title={label} text={text}><span className="text-[13px] font-semibold">{label}</span></Hint></div>;
 }
 function Canvas() {
-  const box = React.useRef<HTMLDivElement>(null), intro = useIntroOpen(), flying = useFlying(), capturing = !!useShotCapture();
+  const box = React.useRef<HTMLDivElement>(null), intro = useIntroOpen(), looking = usePlayOpen() === 2, flying = useFlying(), capturing = !!useShotCapture();
   React.useEffect(() => ed.attachViewport(box.current!), []);
   const drag = (e: React.DragEvent) => { if (!e.dataTransfer.types.includes("text/x-object")) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; ed.viewport?.moveGhost(e.nativeEvent); };
   const drop = (e: React.DragEvent) => { const data = e.dataTransfer.getData("text/x-object"); if (!data) return; e.preventDefault(); const { kind, name, values } = JSON.parse(data), spot = ed.viewport.spotAt(e.nativeEvent); ed.viewport.stopPlacing(); ed.placeAt(kind, name, spot, values); };
@@ -79,9 +81,9 @@ function Canvas() {
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden" onDragOver={drag} onDrop={drop} onDragLeave={() => { if (ed.viewport?.placing?.dragged) ed.viewport.stopPlacing(); }}>
       <div ref={box} data-viewport className="absolute inset-0" />
-      {intro > 0 ? <IntroFrame /> : capturing ? <PictureFrame bar={BAR} /> : ed.framed && <PictureFrame />}
+      {intro > 0 ? <IntroFrame /> : capturing ? <PictureFrame bar={BAR} /> : looking && <PictureFrame />}
       {p && !p.dragged && <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-popover px-3 py-1.5 text-xs shadow">{p.hint ? `${p.hint}.` : <>Click where {p.kind === "point" ? "the point" : <b>{(p.name && ed.objectTitle(p.name)) || KINDS[p.kind as keyof typeof KINDS]?.one}</b>} should go. Hold Shift to place more.</>}<button type="button" aria-label="Stop placing" onClick={() => ed.viewport.stopPlacing()} className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button></div>}
-      {ed.loadingModels > 0 ? <div className={`${chip} bottom-2 left-2`}>Loading models: {ed.loadingModels} left</div> : ed.settings.viewHints !== false && !flying && !capturing && <div className={`${chip} bottom-2 left-2`}><Mouse className="size-3.5" />Right-drag: free look · Middle-drag: pan · Wheel: zoom · Click view + WASD/QE: fly</div>}
+      {ed.loadingModels > 0 ? <div className={`${chip} bottom-2 left-2`}>Loading models: {ed.loadingModels} left</div> : ed.settings.viewHints !== false && !flying && !capturing && <div className={`${chip} bottom-2 left-2`}><Mouse className="size-3.5" />{looking && playCamera.movable ? `${playCamera.turns === "rise" ? "Drag up or down: higher, lower · Shift-drag: aside" : playCamera.turns === "aside" ? "Drag: aside" : "Drag: around Mario · Shift-drag: aside"} · Wheel: closer · Click the ground: Mario stands there` : "Right-drag: free look · Middle-drag: pan · Wheel: zoom · Click view + WASD/QE: fly"}</div>}
       <CaptureBar />
       <SolidBar />
       <FlightBar />

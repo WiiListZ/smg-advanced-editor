@@ -94,7 +94,6 @@ class Editor {
   /** What the Cameras tab shows: the intro of the star, or the cameras while playing. */
   cameraTab: "intro" | "play" = "intro";
   /** The 3D view shows the picture of a camera: its edges are drawn over it. */
-  framed = false;
   /** The Add panel over the 3D view: the group it opens with ("" for all), or null while closed. */
   snap = { move: 0, turn: 0, ground: false };
   // What the Inspector shows when it is not the selection: a camera or a light.
@@ -671,7 +670,7 @@ class Editor {
   openCameraOf(e: Entry) {
     const id = this.cameraIdOf(e); if (!id) { toast("It has no camera of its own"); return; }
     const row = e.zone.cameras?.rows.find((r: any) => String(r.id) === id);
-    this.levelTab = "cameras"; this.cameraTab = "play"; if (row) this.inspect({ type: "camera", zone: e.zone.name, row }); else if (e.zone.cameras) void import("../views/level/CamerasPanel").then((m) => { m.addCamera(e.zone, id); }); else toast.error("This zone has no table of cameras");
+    this.levelTab = "cameras"; this.cameraTab = "play"; if (row) this.inspect({ type: "camera", zone: e.zone.name, row }); else if (e.zone.cameras) void import("./play-camera").then((m) => { m.playCamera.add(e.zone, id); }); else toast.error("This zone has no table of cameras");
   }
   /** Name of the camera something uses, as the zone's camera table writes it. */
   cameraIdOf(e: Entry): string | null {

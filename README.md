@@ -186,7 +186,16 @@ Over the list there are also the **Sky**, the **Lights** (seen as you change the
 
 ### Cameras
 
-**Cameras** lists those used while playing, each with the area where it is used. Look through one, move, and it keeps the view. The **intro of a star** is a flight on a timeline: press **K** to make a keyframe from what you see.
+**Cameras › While playing** lists the cameras of the game, each with a small picture and the place where it is used. Choose one and the 3D view shows what the player sees:
+
+- **Drag the picture** to take the camera round Mario, drag with the right button to move what it looks at, use the wheel to go closer.
+- **The bar under the view** has the same as dials, with the zoom and the way the camera follows Mario.
+- **Click the ground** to put Mario somewhere else, or press **Walk Mario** and walk with the arrow keys: the cameras take turns as in the game.
+- Switch **Look through it** off to see the camera from outside, and **Bring it here** to put it where you are.
+
+![A camera of the game, moved in its own picture](docs/images/camera-playing.png)
+
+**Cameras › Intro** is the flight that opens a star, on a timeline: press **K** to make a keyframe from what you see.
 
 ![The intro of a star on its timeline](docs/images/cameras.png)
 
@@ -280,7 +289,13 @@ Textures and models belong to every object of the same kind. When you change one
 
 ![A new scene in three steps](docs/images/cutscene-new.png)
 
-The rest happens in the picture itself: drag the characters and the camera, cut or glide to another shot, choose an animation while the character tries it. The time line shows the same scene in seconds, with sounds and fades. A list says what is still missing. Scenes of the game open in the same way. In both games only a few characters may talk in a scene; one click lets everybody.
+The rest happens in the picture itself: drag the characters and the camera, cut or glide to another shot, choose an animation while the character tries it. Click a step to go there, also while the scene plays.
+
+Under the picture you say how the camera of a shot behaves: it **stands still**, **turns after** somebody, **follows** them, or **moves**. A camera that moves has its keyframes right there: go to a moment, drag the picture, and there is one. **Ready moves** make a whole flight with one click, and the flights of the game's own scenes are changed in the same way.
+
+![The camera of a shot moves from one keyframe to the next](docs/images/cutscene-camera.png)
+
+The time line shows the same scene in seconds, with sounds and fades. A list says what is still missing. Scenes of the game open in the same way. In both games only a few characters may talk in a scene; one click lets everybody.
 
 ![A cutscene of the game on the time line](docs/images/cutscenes.png)
 

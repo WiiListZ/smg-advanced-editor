@@ -23,7 +23,7 @@ export class CollisionView {
     this.marks = { hover: new THREE.Group(), chosen: new THREE.Group(), draft: new THREE.Group() }; view.front.add(...Object.values(this.marks));
     this.look = { opacity: 0.55, edges: true, model: true }; /** Key of the only thing whose collision is shown and touched. */ this.only = null; /** Types that are not shown. */ this.hidden = new Set(); /** What stands out: a function of (type, asset, triangle), or null. */ this.test = null; this.found = 0; this.stamp = 0;
   }
-  get on() { const v = this.view; return v.view !== 'models' || (!!v.tool && v.tool.type !== 'flight'); }
+  get on() { const v = this.view; return v.view !== 'models' || (!!v.tool && v.tool.type !== 'flight' && v.tool.type !== 'camera'); }
   /** Colours over the models, not the collision alone. */
   get over() { const v = this.view; return v.tool?.type === 'paint' ? this.look.model : v.view !== 'collision'; }
   setLook(patch) { Object.assign(this.look, patch); OVER.opacity = this.look.opacity; this.layer(); this.view.dirty = true; }

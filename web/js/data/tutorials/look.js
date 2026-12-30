@@ -3,19 +3,21 @@ export const LOOK = [
     id: 'cameras', group: 'Cameras', title: 'Cameras while playing', summary: 'What the camera does in each part of a galaxy, tried without starting the game.', go: ['Open Cameras', 'level:cameras'],
     parts: [
       { title: 'See the ones that are there', steps: [
-        ['Open the **Cameras** tab, then **While playing**.', 'Each camera has a small drawing of how it works and says who uses it.'],
-        ['Choose one: the 3D view shows what it sees.', 'Press **Put Mario…** and click where he should stand, to see the camera there. Nothing in the galaxy changes.'],
-        ['Pull the orange cube to walk Mario around.', 'You see at once where the camera turns too much or goes through a wall.'],
+        ['Open the **Cameras** tab, then **While playing**.', 'Each camera has a small picture of what it shows, and says where it is used. `,` and `.` go from one to the next.'],
+        ['Choose one: the 3D view shows what the player sees.', 'The bar under it says how the camera follows Mario and holds its dials.'],
+        ['Click the ground in the picture to put Mario there.', 'You see at once where the camera turns too much or goes through a wall. Nothing in the galaxy changes, and **Back** puts him where he was.'],
+        ['Press **Walk Mario** and walk with the arrow keys.', 'When he comes where another camera is used, that one takes over, as in the game.'],
       ] },
       { title: 'Change one', steps: [
-        ['Under **How it follows** choose the kind.', '"Around a planet" for round ones, "Follow, fixed direction" for rooms and 2D parts, "Behind Mario" for open ground.'],
-        ['Set distance, height and angle with the dials.', 'Drag them: the 3D view follows.'],
-        ['Or look around in the 3D view until it looks right and press **Bring it here**.', 'The editor works out the numbers for you.'],
+        ['Drag the picture: the camera goes round Mario.', 'With the right button what it looks at moves, and the wheel goes closer or farther. The editor works out the numbers.'],
+        ['Or turn the dials in the bar.', 'Distance, height, angle and **Zoom**, one at a time.'],
+        ['Click the drawing in the bar to choose how it follows Mario.', '"Around a planet" for round ones, "Follow, fixed direction" for rooms and 2D parts, "Behind Mario" for open ground.'],
+        ['Switch **Look through it** off to see the camera from outside.', 'Fly where it should be and press **Bring it here**, or the key `K`.'],
       ] },
       { title: 'A new one for a place', steps: [
         ['Go where the camera should work and press **New camera**.', 'It starts from what the 3D view shows.'],
         ['Leave **Add an area** on.', 'While Mario is in that box the game uses this camera. Set the size of the box with `R`.'],
-        ['Walk Mario in and out with the orange cube.', 'Between two cameras the game blends by itself. Let the boxes overlap a little, with a higher **Order** for the more special one.'],
+        ['Press **Walk Mario** and go in and out.', 'Between two cameras the game blends by itself. Let the boxes overlap a little, with a higher **Order** for the more special one.'],
       ] },
     ],
     tips: ['A start point has a **First camera**: what the player sees at the very beginning.', 'Small field of view and large distance look like a 2D game.'],

@@ -24,7 +24,7 @@ function Small({ from }: { from: HTMLCanvasElement | null }) { const ref = React
 const fitScale = (end: number, width: number) => Math.max(MIN_PX, Math.min(2.5, (Math.max(240, width) - LABEL - 120) / Math.max(end, 120)));
 type Drag = { mode: "head" | "length" | "part" | "sub" | "subLength" | "event" | "eventLength"; kind?: Kind; row?: any; x: number; from: number; moved: boolean; frame: number; snapped?: boolean; min?: number; max?: number };
 export function Timeline({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean) => void }) {
-  const s = useScene(), cut = s.cut, l = cut.layout(), area = React.useRef<HTMLDivElement>(null), [width, setWidth] = React.useState(600), [scale, setScale] = React.useState<number | null>(null), [drag, setDrag] = React.useState<Drag | null>(null), [showSubs, setShowSubs] = React.useState(false), [menu, setMenu] = React.useState<{ x: number; y: number; items: Action[] } | null>(null), held = React.useRef<Drag | null>(null);
+  const s = useScene(), cut = s.cut, l = cut.layout(), area = React.useRef<HTMLDivElement>(null), [width, setWidth] = React.useState(600), [scale, setScale] = React.useState<number | null>(null), [drag, setDrag] = React.useState<Drag | null>(null), [showSubs, setShowSubs] = React.useState(false), [menu, setMenu] = React.useState<{ x: number; y: number; items: Action[] } | null>(null), held = React.useRef<Drag | null>(null), again = React.useRef(false);
   React.useLayoutEffect(() => {
     const el = area.current; if (!el) return;
     const measure = () => { setWidth(el.clientWidth); setScale((cur) => cur ?? fitScale(l.end, el.clientWidth)); };
@@ -46,7 +46,7 @@ export function Timeline({ adding, setAdding }: { adding: boolean; setAdding: (v
   const snapPoints = React.useMemo(() => [...new Set([Math.round(s.head), ...l.parts.flatMap((p: any) => [p.start, p.start + p.length])])], [s.head, l.parts]);
   const maxEventFrame = Math.max(0, l.total - 1);
 
-  const down = (e: React.PointerEvent, d: Omit<Drag, "x" | "moved" | "frame">) => { if (e.button) return; e.stopPropagation(); setMenu(null); area.current!.setPointerCapture(e.pointerId); s.stop(); held.current = { ...d, x: e.clientX, moved: false, frame: d.from }; if (d.kind) s.select(d.kind, d.row); if (d.mode === "head") s.seek(frameAt(e.clientX)); };
+  const down = (e: React.PointerEvent, d: Omit<Drag, "x" | "moved" | "frame">) => { if (e.button) return; e.stopPropagation(); setMenu(null); area.current!.setPointerCapture(e.pointerId); again.current = s.playing; s.stop(); held.current = { ...d, x: e.clientX, moved: false, frame: d.from }; if (d.kind) s.select(d.kind, d.row); if (d.mode === "head") s.seek(frameAt(e.clientX)); };
   const move = (e: React.PointerEvent) => {
     const d = held.current; if (!d) return;
     if (d.mode === "head") { s.seek(frameAt(e.clientX)); return; }
@@ -64,13 +64,13 @@ export function Timeline({ adding, setAdding }: { adding: boolean; setAdding: (v
     setDrag({ ...d });
   };
   const up = (e: React.PointerEvent) => {
-    const d = held.current; held.current = null; setDrag(null);
+    const d = held.current, on = again.current; held.current = null; again.current = false; setDrag(null);
     if (!d?.moved) {
       if (d && d.mode !== "head" && d.kind && d.row) {
         const owner = d.kind === "time" ? l.parts.find((x: any) => x.row === d.row) : d.kind === "subpart" ? l.subs.find((x: any) => x.row === d.row) : l.at(d.row.PartName);
         if (owner && (s.head < owner.start || s.head >= owner.start + Math.max(1, owner.length))) s.seek(owner.start);
       }
-      return;
+      if (on) s.play(); return; // it was playing: it goes on from the place that was clicked
     }
     const f = d.frame;
     if (d.mode === "length") { const p = l.parts.find((x: any) => x.row === d.row); s.resizeItem("time", d.row, Math.max(1, f - p.start)); }

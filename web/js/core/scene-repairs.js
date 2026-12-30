@@ -2,7 +2,7 @@
 // with shots and nobody in it reads from nowhere. An object nobody sees takes part for them. It is the same with
 // somebody who is told to talk and is not one of the few who may.
 import { TALKS, actionKind } from '../data/cutscene-words.js';
-import { HELPER, sceneRole } from '../data/scene-members.js';
+import { HELPER, KEEPER, sceneRole } from '../data/scene-members.js';
 import { Cutscene, isOfTheGame } from './cutscenes.js';
 import { defaultRow } from './stage.js';
 
@@ -14,6 +14,8 @@ export const linkedTo = (demo) => demo.zone.items().filter((i) => ACTS.includes(
 export function takesPart(game, items, changed = false) { let maybe = false; for (const i of items) { const r = sceneRole(game.id, i.row.name, changed); if (r.acts) return 'yes'; if (!r.known) maybe = true; } return maybe ? 'maybe' : 'no'; }
 /** What the helper is like: at the entry of the scene, too small to be touched. */
 export const helperValues = (demo) => ({ name: HELPER, pos_x: demo.row.pos_x, pos_y: demo.row.pos_y, pos_z: demo.row.pos_z, scale_x: 0.01, scale_y: 0.01, scale_z: 0.01, DemoGroupId: demo.row.l_id });
+/** The helper that also keeps the way of moving cameras. */
+export const keeperValues = (demo) => ({ ...helperValues(demo), name: KEEPER });
 /** The scenes made here: { demo, cut }. For its own ones the game brings somebody in by name. */
 async function scenesOf(game, stage) {
   const out = []; for (const zone of stage.zones.values()) {

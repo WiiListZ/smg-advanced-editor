@@ -8,11 +8,12 @@ import { freeSwitch, switchGroups } from "../../js/core/checks.js";
 import { spaced } from "../../js/core/names.js";
 import { insideArea } from "../../js/editor/shapes.js";
 import { TALKS, actionKind, actionNumber } from "../../js/data/cutscene-words.js";
-import { HELPER } from "../../js/data/scene-members.js";
-import { helperValues, takesPart } from "../../js/core/scene-repairs.js";
+import { KEEPER, unseen } from "../../js/data/scene-members.js";
+import { helperValues, keeperValues, takesPart } from "../../js/core/scene-repairs.js";
 import { ed, type Entry } from "./editor";
 import { dialogs } from "./dialogs-store";
 import { sceneHelp } from "./scene-help";
+import { moved, ownFiles, setFlightKey } from "./shot-camera";
 import { isMario, nameTitle, objectOf, placePrefix, scene as s, seconds, sheetName, type Kind } from "./cutscene";
 
 /** Somebody of the scene. id: 'mario', 'nobody' for what has nobody yet, or the name and role in the tables. */
@@ -31,7 +32,7 @@ export function people(): Person[] {
   if (!s.cut) return []; const at = [s.cut, ed.game.history.version, s.view, s.view?.entries.size, s.view?.scenario, ed.japanese, ed.databaseReady]; if (at.every((x, i) => x === kept.at[i])) return kept.are;
   const out = new Map<string, Person>(), add = (jp: string, castId: number, mario = false): Person => { const id = mario ? MARIO : jp ? `${jp}|${castId}` : NOBODY; let p = out.get(id); if (!p) { const object = jp ? objectOf(jp) : null; out.set(id, (p = { id, jp, castId, mario, object: mario ? "Mario" : object, title: mario ? "Mario" : jp ? nameTitle(jp) : "Nobody yet", many: 0, kind: mario ? "player" : "action", rows: [], entry: null })); } return p; };
   add("", -1, true).rows.push(...s.cut.rows("player")); for (const r of s.cut.rows("action")) add(r.CastName || "", r.CastName ? r.CastID ?? -1 : -1).rows.push(r);
-  for (const i of s.cast.filter(acts)) { if (i.row.name === HELPER) continue; const jp = japaneseOf(i.row.name); if (!jp) continue; const role = i.row.CastId ?? -1, known = [...out.values()].find((p) => p.object === i.row.name && !p.mario && (p.castId < 0 || p.castId === role)); (known || add(jp, role)).many++; }
+  for (const i of s.cast.filter(acts)) { if (unseen(i.row)) continue; const jp = japaneseOf(i.row.name); if (!jp) continue; const role = i.row.CastId ?? -1, known = [...out.values()].find((p) => p.object === i.row.name && !p.mario && (p.castId < 0 || p.castId === role)); (known || add(jp, role)).many++; }
   for (const p of out.values()) if (!p.mario && p.jp) p.entry = s.actor(p.jp, p.castId); const all = [...out.values()]; for (const p of all) if (p.castId >= 0 && all.some((q) => q !== p && q.jp === p.jp)) p.title += ` ${p.castId}`;
   kept = { at, are: all }; return all;
 }
@@ -47,9 +48,10 @@ function bodyFrom(matrix: THREE.Matrix4, box: THREE.Box3): Body { const size = b
 /** An object as it stands in the level. */
 export function bodyOfEntry(e: any): Body { const box = new THREE.Box3(); for (const a of e.assets || []) if (a.bounds && !a.flat) box.union(a.bounds); return bodyFrom(e.world, box.isEmpty() ? new THREE.Box3(new THREE.Vector3(-60, 0, -60), new THREE.Vector3(60, 160, 60)) : box); }
 export function bodyOf(p: Person, frame = s.head): Body | null { const who = memberOf(p), at = who && s.troupe?.whereIs(who, frame); if (at) return bodyFrom(at.matrix, at.box); const e = p.mario ? s.cut && s.view && s.marioAt(frame) : p.entry; return e ? p.mario ? bodyFrom(e.pose, new THREE.Box3(new THREE.Vector3(-45, 0, -45), new THREE.Vector3(45, 165, 45))) : bodyOfEntry(e) : null; }
-const actors = () => new Set<string>([...(s.show?.members || []).map((m: any) => m.entry?.key), ...(s.item?.own && s.view ? [...s.view.entries.values()].filter((e: any) => e.kind === "start" || (e.row.SW_APPEAR >= 0 && /SpinDriver/.test(e.row.name))).map((e: any) => e.key) : [])].filter(Boolean)), zoneMatrix = (zone: any): THREE.Matrix4 => s.shown(s.groups.find((g) => g.zone === zone))?.zm || new THREE.Matrix4();
+const actors = () => new Set<string>([...(s.show?.members || []).map((m: any) => m.entry?.key), ...(s.item?.own && s.view ? [...s.view.entries.values()].filter((e: any) => e.kind === "start" || (e.row.SW_APPEAR >= 0 && /SpinDriver/.test(e.row.name))).map((e: any) => e.key) : [])].filter(Boolean));
+export const zoneMatrix = (zone: any): THREE.Matrix4 => s.shown(s.groups.find((g) => g.zone === zone))?.zm || new THREE.Matrix4();
 /** How far a camera can go from somebody before the level hides them. */
-const reach = (target: THREE.Vector3, way: THREE.Vector3, want: number, skip = actors()) => { const h = s.view.castRay(target.clone(), way.clone(), skip); return h && h.d < want ? Math.max(60, h.d * 0.88) : Infinity; };
+export const reach = (target: THREE.Vector3, way: THREE.Vector3, want: number, skip = actors()) => { const h = s.view.castRay(target.clone(), way.clone(), skip); return h && h.d < want ? Math.max(60, h.d * 0.88) : Infinity; };
 
 /** Who is under a point of the picture (0 to 1). */
 export function personAt(view: any, x: number, y: number, frame = s.head): { person: Person; big: boolean } | null {
@@ -116,12 +118,14 @@ export function cannot(object: string | null, talk = false): { fix: boolean; nev
   if (!sceneHelp.ready || !object || object === "Mario") return null; const r = sceneHelp.role(object); if (!r.known || (r.acts && (!talk || r.talks))) return null; const fix = r.helped && sceneHelp.state === "off"; return { fix, never: !fix, talk: r.acts };
 }
 /** Somebody has to take part, or the game has no camera for the shots: a small object nobody sees. */
-export function addHelper() { const e = s.inOpenGalaxy ? s.entry : null; if (!e) return; const rows = ed.addItems([{ kind: "object", zone: e.zone.name, layer: e.layer || "Common", values: helperValues(e) }], "Add a helper to the cutscene"); ed.viewport?.sync(); s.bump(); return rows[0]; }
+export function addHelper(values: any = helperValues) { const e = s.inOpenGalaxy ? s.entry : null; if (!e) return; const rows = ed.addItems([{ kind: "object", zone: e.zone.name, layer: e.layer || "Common", values: values(e) }], "Add a helper to the cutscene"); ed.viewport?.sync(); s.bump(); return rows[0]; }
+/** The small object of the open scene that keeps the ways of its moving cameras, by the name the tables call it. add: puts it there when it is not yet. */
+export function keeperOf(add = false): string | null { const jp = japaneseOf(KEEPER); if (!jp || !s.entry) return null; if (!s.cast.some((i) => i.row.name === KEEPER && unseen(i.row))) { if (!add) return null; addHelper(keeperValues); } return jp; }
 /** Does nobody of the open scene take part for sure? */
 const alone = () => s.inOpenGalaxy && takesPart(ed.game, s.cast.filter(acts), sceneHelp.state === "on") !== "yes";
 /** Characters and things of the zone that can still be brought in, those who talk first. */
 export function candidates(): { jp: string; title: string; item: any; count: number }[] {
-  if (!s.inOpenGalaxy || !s.entry) return []; const here = new Set(s.cast.map((i) => i.row)), out = new Map<string, any>(); for (const i of s.entry.zone.items() as any[]) { if (!acts(i) || here.has(i.row) || i.row.name === HELPER) continue; const jp = japaneseOf(i.row.name); if (!jp) continue; const c = out.get(i.row.name); if (c) c.count++; else out.set(i.row.name, { jp, title: nameTitle(jp), item: i, count: 1 }); }
+  if (!s.inOpenGalaxy || !s.entry) return []; const here = new Set(s.cast.map((i) => i.row)), out = new Map<string, any>(); for (const i of s.entry.zone.items() as any[]) { if (!acts(i) || here.has(i.row) || unseen(i.row)) continue; const jp = japaneseOf(i.row.name); if (!jp) continue; const c = out.get(i.row.name); if (c) c.count++; else out.set(i.row.name, { jp, title: nameTitle(jp), item: i, count: 1 }); }
   const talks = (c: any) => Number(c.item.row.MessageId >= 0) - 2 * Number(!!cannot(c.item.row.name)?.never); return [...out.values()].sort((a, b) => talks(b) - talks(a) || a.title.localeCompare(b.title));
 }
 /** Makes somebody of the level take part. */
@@ -152,18 +156,19 @@ export function shotLike(row: any): { who?: string; size?: string; side?: string
   return { who: who.id };
 }
 export const shotsOf = () => s.cut.events("camera").filter((e: any) => e.part).sort((a: any, b: any) => a.start - b.start);
-/** Whether the camera seen at a frame can be moved in the picture: 'yes', 'flight' (it follows keyframes), 'closed' (its galaxy is not open). */
-export function canFrame(frame = s.head): "yes" | "flight" | "closed" { if (!s.inOpenGalaxy) return "closed"; const c = s.shotAt(frame); return c.film || c.event?.row.AnimCameraName ? "flight" : "yes"; }
-/** Gives a view to the shot at a frame, or makes a new shot there (fresh). A camera that followed something stands still afterwards. */
+/** Whether the camera seen at a frame can be moved in the picture: 'yes', 'flight' (it follows keyframes: they change), 'closed' (its galaxy is not open, or its keyframes cannot be read). */
+export function canFrame(frame = s.head): "yes" | "flight" | "closed" { if (!s.inOpenGalaxy) return "closed"; const c = s.shotAt(frame), e = c.event; return c.film || (e?.row.AnimCameraName && frame < e.start + e.length) ? (s.flightAt(frame) ? "flight" : "closed") : "yes"; }
+/** Gives a view to the shot at a frame, or makes a new shot there (fresh). One that moves gets a keyframe, and one that follows somebody goes on following. */
 export function setShot(view: any, { fresh = false, frame = s.head, key, of }: { fresh?: boolean; frame?: number; key?: string; of?: Person } = {}) {
-  if (!s.inOpenGalaxy) return null; const at = Math.round(frame); let ev = shotsOf().filter((e: any) => e.start <= at).at(-1) || null; if (fresh && ev && (ev.start !== at || ev.row.AnimCameraName)) ev = null; if (ev?.row.AnimCameraName) return null;
-  const own = ev && s.cameraOf(ev.row.PartName), zone = own?.zone || s.entry.zone, table = zone.cameras; if (!table) { toast.error("This zone has no table of cameras", { description: "Cameras can be added in the zones of the game that have one." }); return null; } const was = own?.row.camtype, zm = zoneMatrix(zone);
+  if (!s.inOpenGalaxy) return null; const at = Math.round(frame); let ev = shotsOf().filter((e: any) => e.start <= at).at(-1) || null; if (!fresh && canFrame(at) === "flight") return setFlightKey(view, at, key) ? ev?.row || true : null;
+  if (ev && ((fresh && ev.start !== at) || ev.row.AnimCameraName)) ev = null;
+  const own = ev && s.cameraOf(ev.row.PartName), zone = own?.zone || s.entry.zone, table = zone.cameras; if (!table) { toast.error("This zone has no table of cameras", { description: "Cameras can be added in the zones of the game that have one." }); return null; } const was = own?.row.camtype, zm = zoneMatrix(zone); let still = true;
   const row = s.edit(ev ? "Move the camera" : "New shot", () => {
-    const r = ev?.row || s.cut.add("camera", { PartName: s.cut.partForFrame(fresh ? at : s.partAt(at)?.start ?? 0) }), id = s.cameraId(r.PartName), cam = table.rows.find((c: any) => c.id === id), next = { ...stillCamera(cam || newShot(table), view, zm), id };
-    if (of) { r.CameraTargetName = of.mario ? "" : of.jp; r.CameraTargetCastID = of.mario ? -1 : of.castId; }
+    const r = ev?.row || s.cut.add("camera", { PartName: s.cut.partForFrame(fresh ? at : s.partAt(at)?.start ?? 0) }), id = s.cameraId(r.PartName), cam = table.rows.find((c: any) => c.id === id); if (of) { r.CameraTargetName = of.mario ? "" : of.jp; r.CameraTargetCastID = of.mario ? -1 : of.castId; }
+    const goes = ev && !fresh ? moved(r, cam, zone, view, at, ev.start) : null, next = goes ? { ...cam, ...goes } : { ...stillCamera(cam || newShot(table), view, zm), id }; still = !goes;
     if (cam) Object.assign(cam, next); else table.rows.push(next); return r;
   }, key, [table]);
-  if (row && was && was !== "CAM_TYPE_POINT_FIX") toast("This camera stands still now", { description: "Before, it followed what it looks at.", action: { label: "Undo", onClick: () => ed.undo() } });
+  if (row && still && was && was !== "CAM_TYPE_POINT_FIX") toast("This camera stands still now", { description: "Before, it followed what it looks at.", action: { label: "Undo", onClick: () => ed.undo() } });
   if (row && !ev) s.select("camera", row); else if (row) s.arrive(); return row;
 }
 /** A shot of somebody at the playhead. */
@@ -177,7 +182,7 @@ async function onStage() { for (let i = 0; i < 60; i++) { await new Promise((r) 
 export interface Telling { does: "talk" | "show" | "act" | "wait" | "dark" | "light"; who?: Person | null; how?: Does; view?: any; size?: string; side?: string; two?: boolean; frames?: number }
 const LASTS = { talk: 120, show: 150, act: 120, wait: 60, dark: 60, light: 60 }, FADE = { WipeName: "フェードワイプ", WipeFrame: 45 };
 /** Asks where the game would not let somebody: a small change to its program lets everybody. False: this one never can. */
-async function allowed(object: string | null, title: string, talk: boolean) {
+export async function allowed(object: string | null, title: string, talk: boolean) {
   await sceneHelp.read(); const no = cannot(object, talk); if (!no) return true;
   if (no.never) { toast(`${title} cannot ${talk ? "talk" : "act"} in a scene of this game`, { description: "The game only lets a few characters. Choose another one; this one can still be in the picture." }); return false; }
   if (await dialogs.confirm({ title: `Let every character ${talk ? "talk" : "act"} in scenes?`, description: `The game only lets a few, and ${title} is not one of them. A small change to its program lets everybody who has something to say. The original is kept.`, confirmLabel: "Let everybody", cancelLabel: "Not now" })) await sceneHelp.turnOn();
@@ -219,13 +224,13 @@ export async function begin(o: { does: "talk" | "show" | "act"; entry?: any; mar
     if (row) s.addActor({ row, table: e.table }); const who = () => (row ? people().find((p) => p.object === row.name) : o.mario ? personBy(MARIO) : null) || null;
     // Who talks is first seen together with Mario, as in the game.
     if (o.does === "talk") { await tell({ does: "show", who: who(), two: true, frames: 75 }); await tell({ does: "talk", who: who() }); } else await tell({ does: o.does, who: who(), how: o.how, view });
-  }
+  } else if (o.like.own) await ownFiles();
   await sceneHelp.read(); if (alone()) addHelper(); history.fold(from, "New cutscene"); return true;
 }
 /** Everybody of the galaxy a scene can begin with, those who are selected and those who talk first. all: every one of the same kind. */
 export function everybody(): { key: string; title: string; entry: any; all: any[]; talks: boolean; chosen: boolean }[] {
   const v = ed.viewport, sel = new Set(ed.selection.map((e: any) => e.row)), out = new Map<string, any>(); if (!v) return [];
-  for (const e of v.entries.values() as Iterable<any>) { if (!acts(e) || !e.on || e.zone.missing || e.row.name === HELPER || !japaneseOf(e.row.name)) continue; const key = `${e.zone.name}|${e.row.name}`, c = out.get(key), chosen = sel.has(e.row), talks = e.table.has("MessageId") && e.row.MessageId >= 0; if (!c) out.set(key, { key, title: ed.titleOf(e), entry: e, all: [e], talks, chosen }); else { c.all.push(e); if ((chosen && !c.chosen) || (talks && !c.talks)) Object.assign(c, { entry: e, talks, chosen: chosen || c.chosen }); } }
+  for (const e of v.entries.values() as Iterable<any>) { if (!acts(e) || !e.on || e.zone.missing || unseen(e.row) || !japaneseOf(e.row.name)) continue; const key = `${e.zone.name}|${e.row.name}`, c = out.get(key), chosen = sel.has(e.row), talks = e.table.has("MessageId") && e.row.MessageId >= 0; if (!c) out.set(key, { key, title: ed.titleOf(e), entry: e, all: [e], talks, chosen }); else { c.all.push(e); if ((chosen && !c.chosen) || (talks && !c.talks)) Object.assign(c, { entry: e, talks, chosen: chosen || c.chosen }); } }
   return [...out.values()].sort((a, b) => Number(b.chosen) - Number(a.chosen) || Number(b.talks) - Number(a.talks) || a.title.localeCompare(b.title));
 }
 /** How somebody of the level would be shown, before there is a scene. */
@@ -258,12 +263,13 @@ let list: { at: any[]; are: Todo[] } = { at: [], are: [] };
 /** What will not work, and in a scene made here also what is still to be done; each with a way to do it. */
 export function todo(): Todo[] {
   if (!s.cut) return []; const at = [s.cut, ed.game.history.version, s.show?.ready, s.inOpenGalaxy, s.entry, ed.game, sceneHelp.version]; if (at.every((x, i) => x === list.at[i])) return list.are;
-  const out: Todo[] = [], open = s.inOpenGalaxy, l = s.cut.layout(), go = (kind: Kind, row: any) => { s.select(kind, row); const p = kind === "time" ? l.parts.find((x: any) => x.row === row) : l.at(row.PartName); if (p) s.seek(p.start); }, all = people(), star = all.find((p) => !p.mario && p.id !== NOBODY && p.entry) || all[0];
+  const out: Todo[] = [], open = s.inOpenGalaxy, l = s.cut.layout(), go = (kind: Kind, row: any) => { s.stop(); s.select(kind, row); const p = kind === "time" ? l.parts.find((x: any) => x.row === row) : l.at(row.PartName); if (p) s.seek(p.start); }, all = people(), star = all.find((p) => !p.mario && p.id !== NOBODY && p.entry) || all[0];
   if (s.item.own && open && !shotsOf().length && !s.builtInFilms().length) out.push({ text: "The scene has no shot: the camera of the game goes on.", fix: "Make the first shot", run: () => { shoot(star, "whole", "left", { frame: 0 }); s.seek(0); } });
   for (const r of s.cut.rows("action")) if (!r.CastName) out.push({ text: TALKS.has(actionKind(s.game.id, r.ActionType) || "") ? "Somebody talks, but who?" : "Somebody does something, but who?", fix: "Choose", run: () => go("action", r), kind: "action", row: r, must: true });
   for (const p of problemsOf(s.cut, { cameras: s.cameras && { rows: s.groups.flatMap((g) => g.zone.cameras?.rows || []) }, demo: s.demo } as any) as any[]) if (p.kind === "camera" && p.row.PartName && l.at(p.row.PartName) && open) { const start = l.at(p.row.PartName).start; out.push({ text: `The shot at ${seconds(start)} has no camera.`, fix: "Frame it", run: () => { s.seek(start); shoot(personBy(isMario(p.row.CameraTargetName) ? MARIO : `${p.row.CameraTargetName}|${p.row.CameraTargetCastID ?? -1}`) || star, "whole", "left", { fresh: false, frame: start }); }, kind: "camera", row: p.row, must: true }); } else out.push({ text: p.text, fix: "Show", run: () => go(p.kind, p.row), kind: p.kind, row: p.row, must: true });
   if (s.item.own && open) {
-    if (sceneHelp.ready && shotsOf().length && takesPart(ed.game, s.cast.filter(acts), sceneHelp.state === "on") === "no") out.push({ text: "Nobody takes part: the game would find no camera for the shots, and stop.", fix: "Add a helper nobody sees", run: addHelper, must: true });
+    if (sceneHelp.ready && shotsOf().length && takesPart(ed.game, s.cast.filter(acts), sceneHelp.state === "on") === "no") out.push({ text: "Nobody takes part: the game would find no camera for the shots, and stop.", fix: "Add a helper nobody sees", run: () => addHelper(), must: true });
+    for (const e of shotsOf()) { const n = e.row.CameraTargetName, p = e.row.AnimCameraName && n && all.find((x) => x.jp === n), no = p && cannot(p.object); if (e.row.AnimCameraName && n === japaneseOf(KEEPER) && !s.cast.some((i) => i.row.name === KEEPER)) out.push({ text: `The camera at ${seconds(e.start)} would not move: the small object that keeps its way is gone.`, fix: "Put it back", run: () => keeperOf(true), kind: "camera", row: e.row, must: true }); if (no && !no.talk) out.push({ text: `The camera at ${seconds(e.start)} would not move: ${p.title} takes no part in a scene of this game.`, fix: no.fix ? "Let every character" : "Show", run: no.fix ? () => void sceneHelp.turnOn() : () => go("camera", e.row), kind: "camera", row: e.row, must: true }); }
     let told = false; for (const p of all) { const talk = p.rows.find((r) => TALKS.has(actionKind(s.game.id, r.ActionType) || "")), no = p.rows.length ? cannot(p.object, !!talk) : null; if (!no || (no.fix && told)) continue; told ||= no.fix;
       out.push({ text: `${p.title} ${no.talk ? "may not talk" : "does nothing it is told"} in a scene of this game.`, fix: no.fix ? "Let every character" : "Show", run: no.fix ? () => void sceneHelp.turnOn() : () => go("action", talk || p.rows[0]), kind: "action", row: talk || p.rows[0], must: true }); }
     for (const p of all) { const talk = p.rows.find((r) => !p.mario && TALKS.has(actionKind(s.game.id, r.ActionType) || "")); if (talk && p.entry && !(p.entry.row.MessageId >= 0)) out.push({ text: `${p.title} talks, but has no words.`, fix: "Write them", run: () => go("action", talk), kind: "action", row: talk, must: true }); }

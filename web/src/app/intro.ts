@@ -28,6 +28,9 @@ export interface CustomFlight {
   onDone?: () => void;
 }
 const READ = new WeakMap<Uint8Array, any>(), OURS = [0x3dcccccd, 0x45444954];
+/** What a file of keyframes (.canm) says, or null. Those made here are kept as they are; the game's own ones without the keys that change nothing. */
+export function readKeys(data: Uint8Array): any { let read = READ.get(data); if (read === undefined) { try { const anim = parseCANM(data) as any; read = S.readFlight(anim, { simplify: anim.end?.[1] !== OURS[1] }); } catch (e) { console.error("Camera flight", e); read = null; } READ.set(data, read); } return read; }
+export function keysFile(f: any): Uint8Array { f.end = OURS; const data = S.flightFile(f) as Uint8Array; READ.set(data, f); return data; }
 
 class Intro {
   version = 0; #listeners = new Set<() => void>();
@@ -50,9 +53,7 @@ class Intro {
   }
   /** The flight of a star (or the active cutscene .canm), or null when it has none. */
   flightOf(star = this.star): any {
-    const f = this.file(star); if (!f) return null; let read = READ.get(f.data);
-    if (!read) { try { const anim = parseCANM(f.data) as any; read = S.readFlight(anim, { simplify: anim.end?.[1] !== OURS[1] }); } catch (e) { console.error("Intro", f.path, e); read = null; } READ.set(f.data, read); }
-    return read;
+    const f = this.file(star); return f ? readKeys(f.data) : null;
   }
   get flight() { return this.#temp || this.flightOf(); }
   get keys(): any[] { return this.flight ? S.keyList(this.flight) : []; }
@@ -107,7 +108,7 @@ class Intro {
     const now = this.flightOf(); if (!now || !this.doc) return; const f = S.copyFlight(now) as any, wait = !this.custom && S.waiting(f), pose = wait && [...wait.pose]; fn(f); if (wait) S.keepWaiting(f, wait, pose); this.write(label, f, key);
   }
   write(label: string, f: any, key?: string, star = this.star) {
-    const doc = this.doc, was = this.file(star), stay = !this.there; if (!doc) return; f.end = OURS; const data = S.flightFile(f) as Uint8Array; READ.set(data, f); this.#temp = null;
+    const doc = this.doc, was = this.file(star), stay = !this.there; if (!doc) return; const data = keysFile(f); this.#temp = null;
     const path = this.custom ? (was?.path || this.custom.path) : (was?.path || (ed.game.id === "smg2" ? `camera/StartScenario${star}.canm` : `camera/startscenario${star}.canm`));
     const editLabel = this.custom ? label.replace(/\ban intro\b/gi, "a camera flight").replace(/\bthe intro\b/gi, "the camera flight") : label;
     ed.edit(editLabel, [doc], () => doc.setFile(path, data), key); this.#data = data; this.custom?.onChange?.(); if (!stay && this.follow) this.show(); this.draw(); this.bump();

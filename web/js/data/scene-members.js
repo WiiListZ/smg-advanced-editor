@@ -360,3 +360,7 @@ export function sceneRole(game, name, changed = false) {
 }
 /** Nobody sees it, Mario cannot touch it as small as it is put there, and it takes part: a scene with shots and nobody else in it needs one, or the game stops. */
 export const HELPER = 'PoleNoModel';
+/** One with a file, in which the game finds the way of a moving camera. As small as the helper nobody sees it either. Not every object will do: a pole, for one, tells the camera wrong directions. */
+export const KEEPER = 'StrongBlock';
+/** Is an object of a scene one that only helps, and is not to be seen? */
+export const unseen = (row) => row.name === HELPER || (row.name === KEEPER && row.scale_x < 0.02);

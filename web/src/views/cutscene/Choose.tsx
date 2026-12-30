@@ -87,7 +87,7 @@ export const popover = "max-h-[min(560px,var(--radix-popover-content-available-h
 export const quiet = { onOpenAutoFocus: (e: Event) => e.preventDefault(), onKeyDown: (e: React.KeyboardEvent) => { if (e.key !== "Escape") e.stopPropagation(); } };
 /** The button that adds anything at the playhead. */
 export function AddMenu({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
-  const s = useScene();
+  const s = useScene(); React.useEffect(() => { if (open) s.stop(); }, [open]);
   return <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button size="sm" variant="secondary" className="ml-1 h-7 text-xs" data-add-menu title="Add something at the playhead (A)"><Plus />Add</Button></PopoverTrigger><PopoverContent align="start" side="top" collisionPadding={12} className={popover} {...quiet}><AddList at={Math.round(s.head)} close={() => setOpen(false)} /></PopoverContent></Popover>;
 }
 

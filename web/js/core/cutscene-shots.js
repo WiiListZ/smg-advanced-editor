@@ -51,6 +51,14 @@ export function slide(view, dx, dy, aspect = WIDE) { const a = axes(view), t = 2
 /** Nearer (k below 1) or farther. */
 export function closer(view, k) { const out = V().subVectors(view.eye, view.target), d = Math.max(110, Math.min(200000, out.length() * k)); return { ...view, eye: view.target.clone().addScaledVector(out.normalize(), d) }; }
 
+const round = (v, turn, rise = 0, steps = 4) => Array.from({ length: steps + 1 }, (_, i) => orbit(v, turn * i / steps, rise * i / steps));
+/** Ready ways for the camera to move during a shot: [name, the views it goes through, evenly spread]. It begins at the view it has. */
+export const MOVES = {
+  closer: ['Goes closer', (v) => [v, closer(v, 0.55)]], away: ['Goes away', (v) => [v, closer(v, 1.8)]],
+  left: ['Goes round to the left', (v) => round(v, 0.26)], right: ['Goes round to the right', (v) => round(v, -0.26)],
+  rise: ['Rises', (v) => round(v, 0, 0.24)], across: ['Slides past', (v) => [slide(v, 0.18, 0), slide(v, -0.18, 0)]],
+};
+
 /** What a new camera of a scene starts from: it cuts, nothing else of the game comes before it, and after it the game's camera comes back in a second. */
 export const SHOT = { version: 196631, fovy: 45, camint: 0, 'eflag.enableErpFrame': 1, camendint: 60, 'eflag.enableEndErpFrame': 1, evpriority: 1, 'vpanaxis.Y': 1 };
 /** A new camera for a table; it may have values that the table has no column for yet, which are made when the change is done. */

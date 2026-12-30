@@ -44,7 +44,7 @@ export function rehearse(cut, { game, actors, mario = new Map(), say = (n) => n,
     for (const e of acts) {
       const r = e.row, id = r.CastID ?? -1; if (!a.named(r.CastName) || (id >= 0 && id !== a.castId)) continue;
       const kind = actionKind(game, r.ActionType), cue = { at: e.start, kind, row: r }, part = say(r.PartName), given = base(r.AnimName); if (kind in SEEN) cue.there = SEEN[kind]; if (kind in SHOWN) cue.shown = SHOWN[kind]; if (r.PosName) cue.place = r.PosName; if (TALK.has(kind)) cue.talks = e.start + Math.max(1, e.length);
-      if (given) { if (a.anims.has(given)) cue.anim = { name: given, from: e.start }; else cue.missing = r.AnimName; }
+      if (given) { if (a.anims.has(given)) cue.anim = { name: given, from: e.start }; else if (a.anims.size) cue.missing = r.AnimName; }
       else if (OWN.has(kind) || TALK.has(kind) || kind === 'appear') {
         const name = a.anims.size ? likelyAnimation(a.anims, { part, sheet, kind }) : null;
         if (name) cue.anim = { name, from: e.start, guess: true }; else if ((kind === 'own' || kind === 'state') && GOES.test(part.toLowerCase())) { cue.there = false; cue.guess = true; } else if (OWN.has(kind) && !whole) out.own.push({ ...cue, actor: a });

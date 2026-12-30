@@ -5,6 +5,7 @@ import { ed, type Workspace } from "./editor";
 import { collision } from "./collision";
 import { dialogs } from "./dialogs-store";
 import { intro } from "./intro";
+import { playCamera } from "./play-camera";
 import { readCurrentShot, shotCapture } from "./shot-capture";
 import { formatCameraSnippet } from "../../js/lua/cutscene-builder.js";
 import { flight } from "./flight";
@@ -162,6 +163,10 @@ export function onKeyDown(e: KeyboardEvent) {
     if (k === "k") { done(); intro.setFromView(); return; } if (k === "," || k === ".") { done(); intro.step(k === "," ? -1 : 1); return; }
     if (e.key === "Delete" && !ed.selection.length && intro.at) { done(); intro.removeKey(); return; }
     if (e.key === "Escape") { if (intro.playing) { done(); intro.stop(); return; } if (intro.custom && !v.placing && !ed.selection.length && !ed.inspecting) { done(); intro.finishCustom(true); return; } }
+  }
+  if (playCamera.on && !ctrl && !v.fly.active) {
+    if (k === "k" && !playCamera.through) { done(); playCamera.fromView(); return; } if (k === "," || k === ".") { done(); playCamera.step(k === "," ? -1 : 1); return; }
+    if (e.key === "Escape" && playCamera.cancel()) { done(); return; }
   }
   if (collision.tool && !v.fly.active) {
     if ((e.key === "Delete" || e.key === "Backspace") && collision.count) { done(); collision.remove(); return; }

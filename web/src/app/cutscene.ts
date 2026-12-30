@@ -9,21 +9,19 @@ import { openStage } from "../../js/core/stage.js";
 import { openLighting } from "../../js/core/lights.js";
 import { rehearse, stateAt } from "../../js/core/cutscene-play.js";
 import { cameraPose, retype } from "../../js/core/cameras.js";
-import { GLIDE, glideIn, glideStep, newShot } from "../../js/core/cutscene-shots.js";
+import { glideIn, glideStep, newShot } from "../../js/core/cutscene-shots.js";
 import { Sounds } from "../../js/core/sounds.js";
 import { objectInfo } from "../../js/core/names.js";
 import { parseCANM, valueAt } from "../../js/formats/canm.js";
 import { words } from "../../js/data/cutscene-words.js";
 import { BRINGS, sceneCast } from "../../js/data/scene-casts.js";
-import { HELPER } from "../../js/data/scene-members.js";
+import { unseen } from "../../js/data/scene-members.js";
 import { CutsceneStage, animationsOf } from "../../js/editor/cutscene-stage.js";
 import { ModelLibrary } from "../../js/editor/library.js";
 import { Viewport } from "../../js/editor/viewport.js";
 import { ed } from "./editor";
-import { intro, viewOf, worldToLocalPose } from "./intro";
-import { dialogs } from "./dialogs-store";
+import { intro, readKeys, viewOf } from "./intro";
 import { modelNameOf } from "../../js/data/object-models.js";
-import * as S from "../../js/core/shots.js";
 import { spaced } from "../../js/core/names.js";
 import { listen } from "./media";
 import { oneShot, player } from "./player";
@@ -44,6 +42,9 @@ export const sheetName = (n: string) => n.normalize("NFD").replace(/[^A-Za-z0-9 
 export const placePrefix = (sheet: string) => String(sheet || "").replace(/[^A-Za-z0-9]/g, "") || "Scene";
 export const isMario = (n: string) => !n || n === "マリオ" || n === "マリオアクター";
 
+/** Keyframes the camera of a scene follows: the file, where they are told from, and when they are seen. */
+export interface Flight { archive: string; path: string; file: string; data: Uint8Array; keys: any; matrix: THREE.Matrix4 | null; inv: THREE.Matrix4 | null; start: number; long: number; event: any; film: any }
+const PARSED = new WeakMap<Uint8Array, any>(), parsed = (data: Uint8Array) => { let a = PARSED.get(data); if (a === undefined) { try { a = parseCANM(data); } catch (e) { console.warn("Camera animation", e); a = null; } PARSED.set(data, a); } return a; };
 // A camera kept with an actor is told from where the actor stands.
 const from = (v: any, at: any) => { const m = new THREE.Matrix4().extractRotation(at.pose).setPosition(new THREE.Vector3().setFromMatrixPosition(at.world)); return { ...v, eye: v.eye.applyMatrix4(m), target: v.target.applyMatrix4(m), up: v.up.transformDirection(m) }; };
 
@@ -54,7 +55,7 @@ class Scene {
 
   game: any = null; list: any[] | null = null; error = "";
   item: any = null; cut: any = null; head = 0; playing = false; speed = 1; loopPart = false; sel: { kind: Kind; row: any } | null = null; who: string | null = null;
-  #raf = 0; #anims = new Map<string, any>(); #sounds: any = null;
+  #raf = 0; #sounds: any = null;
   previewStamp = 0;
   animStamp = 0;
   /** A new scene whose first step is being chosen: nothing of it is in the game yet. */
@@ -69,7 +70,7 @@ class Scene {
 
   /** Reads the list again when another game or mod is open. */
   async load() {
-    if (this.game === ed.game && this.list) return; this.disposePreview(); const game = (this.game = ed.game); this.list = null; this.item = null; this.cut = null; this.sel = null; this.who = null; this.draft = false; this.#anims.clear(); this.#sounds = null; this.bump();
+    if (this.game === ed.game && this.list) return; this.disposePreview(); const game = (this.game = ed.game); this.list = null; this.item = null; this.cut = null; this.sel = null; this.who = null; this.draft = false; this.#files.clear(); this.#sounds = null; this.bump();
     try { const list = await listCutscenes(game); if (this.game === game) { this.list = list; this.adopt(); } } catch (e: any) { this.error = String(e?.message || e); this.list = []; } this.bump();
   }
   async refresh(sheet?: string, zone?: string | null) { this.list = await listCutscenes(this.game); this.adopt(); const it = sheet && this.list!.find((c) => c.sheet.toLowerCase() === sheet.toLowerCase() && (c.zone || null) === (zone || null)); if (it) await this.open(it); this.bump(); }
@@ -251,8 +252,12 @@ class Scene {
       const t = Math.min(frame - event.start, anim.frames - 1), pose = ["px", "py", "pz", "tx", "ty", "tz", "roll", "fov"].map((k) => valueAt(anim.tracks[k], Math.max(0, t))), v = viewOf(pose as any), at = target || mario; return { event, view: at ? from(v, at) : v, why: "" };
     }
     const own = this.cameraOf(r.PartName), row = own?.row; if (!row) return { event, view: null, why: "The zone has no camera for this step." };
-    const on = isMario(r.CameraTargetName) ? mario : target || this.show?.home; if (!on) return { event, view: null, why: "What it follows is not in this galaxy." };
-    const s = { mario: new THREE.Vector3().setFromMatrixPosition(on.world), up: new THREE.Vector3(0, 1, 0).transformDirection(on.pose), front: new THREE.Vector3(0, 0, 1).transformDirection(on.pose), zone: this.shown(this.groups.find((g) => g.zone === own.zone))?.zm || on.zm, time: frame - event.start, before: row.camtype === "CAM_TYPE_EYEPOS_FIX_THERE" && event.start > 0 ? this.cameraAt(event.start - 1).view : null }, view = cameraPose(row, s); return { event, view, why: view ? "" : row.camtype === "CAM_TYPE_EYEPOS_FIX_THERE" ? "The camera of the game stays where it was." : "What this type of camera shows depends on things that only happen in the game." };
+    const s = this.standFor(r, own.zone, frame, event.start); if (!s) return { event, view: null, why: "What it follows is not in this galaxy." }; if (row.camtype === "CAM_TYPE_EYEPOS_FIX_THERE" && event.start > 0) s.before = this.cameraAt(event.start - 1).view; const view = cameraPose(row, s); return { event, view, why: view ? "" : row.camtype === "CAM_TYPE_EYEPOS_FIX_THERE" ? "The camera of the game stays where it was." : "What this type of camera shows depends on things that only happen in the game." };
+  }
+  /** What the camera of a shot goes by, as while playing it goes by Mario: where the one it follows stands. zone: whose camera it is. */
+  standFor(r: any, zone: any, frame: number, start = frame): any {
+    const on = isMario(r.CameraTargetName) ? this.marioAt(frame) : this.#moved(this.actor(r.CameraTargetName, r.CameraTargetCastID), frame) || this.show?.home; if (!on) return null;
+    return { mario: new THREE.Vector3().setFromMatrixPosition(on.world), up: new THREE.Vector3(0, 1, 0).transformDirection(on.pose), front: new THREE.Vector3(0, 0, 1).transformDirection(on.pose), zone: this.shown(this.groups.find((g) => g.zone === zone))?.zm || on.zm, time: frame - start, before: null };
   }
   /** What the picture shows: what the camera of the cutscene sees, or a view from close by (near) while the game uses a camera of its own. */
   seen(frame: number): { event: any; view: any; film?: { name: string; source: string; start: number; end: number; overridesBcsv: boolean }; why: string; near?: boolean } {
@@ -264,25 +269,39 @@ class Scene {
   }
   cameraId(part: string) { return `e:${this.demo}[${part}]`; }
   marioAt(frame: number): any { const last = this.cut.events("player").filter((e: any) => e.part && e.start <= frame && e.row.PosName).sort((a: any, b: any) => a.start - b.start).at(-1), p = last && this.place(last.row.PosName); if (p) return p; const home = this.show?.home; if (home) return home; const v = this.view; return v ? [...v.entries.values()].find((e: any) => e.kind === "start" && e.zone === this.entry?.zone) || this.shown(this.entry) : null; }
-  #anim(target: string, name: string) {
-    const o = objectOf(target) || target, key = `${o}|${name}`.toLowerCase(); if (this.#anims.has(key)) return this.#anims.get(key) || this.#flight(name); this.#anims.set(key, undefined);
-    void (async () => { let anim = null; try { const doc = await this.game.peek(`ObjectData/${o}.arc`), f = doc?.files.find((x: any) => x.path.split("/").pop().toLowerCase() === `${name.toLowerCase().replace(/\.canm$/, "")}.canm`); if (f) anim = parseCANM(f.data); } catch (e) { console.warn("Camera animation", e); } this.#anims.set(key, anim); this.bump(); })(); return undefined;
+  // Files of keyframes: as they are now in an archive that is open, else as they were read.
+  #files = new Map<string, any>();
+  #file(archive: string, name: string): { archive: string; path: string; file: string; data: Uint8Array } | null | undefined {
+    const file = `${name.toLowerCase().replace(/\.canm$/, "")}.canm`, path = `ObjectData/${archive}.arc`, find = (doc: any) => { const f = doc?.files?.find((x: any) => x.path.split("/").pop().toLowerCase() === file); return f ? { archive, path, file: f.path, data: f.data } : null; }, open = this.game.docs.get(path.toLowerCase()) as any; if (open?.files) return find(open);
+    const key = `${archive}|${file}`.toLowerCase(); if (this.#files.has(key)) return this.#files.get(key); this.#files.set(key, undefined); void this.game.peek(path).catch(() => null).then((doc: any) => { this.#files.set(key, find(doc)); this.bump(); }); return undefined;
   }
-  /** A camera animation of somebody who acts here, by its name: actors made by the game's code are not known by theirs. */
-  #flight(name: string): any { const n = name.toLowerCase().replace(/\.canm$/, ""); for (const m of this.show?.members || []) { const f = m.films.get(n); if (f) return f; } return null; }
+  /** The file a shot flies along: kept with whom it follows, or with somebody else of the scene. */
+  #flightFile(target: string, name: string) {
+    const o = objectOf(target) || target, model = modelNameOf(o), n = name.toLowerCase().replace(/\.canm$/, ""); for (const a of new Set([o, model, `${o}Anim`, `${model}Anim`, ...(this.show?.members || []).filter((m) => m.films.has(n)).map((m) => m.archive || m.model.split("|")[0])])) if (a) { const f = this.#file(a, name); if (f !== null) return f; } return null;
+  }
+  #anim(target: string, name: string) { const f = this.#flightFile(target, name); return f ? parsed(f.data) : f; }
+  /** The keyframes the camera follows at a frame, and where they are told from; null when it follows none, undefined while they are read. */
+  flightAt(frame = this.head): Flight | null | undefined {
+    const c = this.cut && this.entry ? this.shotAt(frame) : null; if (!c) return null; const r = c.event?.row; let f: any, at: any = null, start = 0, long = 0;
+    if (c.film) { f = this.#file(c.film.source, c.film.name); start = c.film.start; long = c.film.end - start; const own = this.show?.film; if (own && String(own.file) === c.film.source && own.base) at = own.base; else { const m = (this.show?.members || []).find((x: any) => (x.archive || x.model.split("|")[0]) === c.film!.source); at = m && (this.#moved(m.entry, frame, m) || m.base); } }
+    else if (r?.AnimCameraName && frame < c.event.start + c.event.length) { f = this.#flightFile(r.CameraTargetName, r.AnimCameraName); start = c.event.start; long = c.event.length; at = this.followed(r, frame); } else return null;
+    if (!f) return f; const keys = readKeys(f.data), { matrix, invMatrix } = this.anchorOf(at); return keys ? { ...f, keys, matrix, inv: invMatrix, start, long, event: c.film ? null : c.event, film: c.film || null } : null;
+  }
+  /** Whom a shot follows, where they are at a frame. */
+  followed(row: any, frame: number): any { return (isMario(row.CameraTargetName) ? null : this.#moved(this.actor(row.CameraTargetName, row.CameraTargetCastID), frame)) || this.marioAt(frame); }
   // Some actors bring the camera of their own scene along: a flight with the name of the animation they play.
   #filmAt(frame: number, over = false): { view: any; film: { name: string; source: string; start: number; end: number; overridesBcsv: boolean } } | null {
-    const own = this.show?.film;
+    const own = this.show?.film, now = (archive: string, name: string, film: any) => { const f = this.#file(archive, name); return (f && parsed(f.data)) || film; };
     if (own && frame >= own.from && frame < own.to) {
-      const v = viewOf(["px", "py", "pz", "tx", "ty", "tz", "roll", "fov"].map((k) => valueAt(own.tracks[k], Math.min(own.frames - 1, frame - own.from))) as any);
+      const is = now(own.file, own.fileName || own.name, own), v = viewOf(["px", "py", "pz", "tx", "ty", "tz", "roll", "fov"].map((k) => valueAt(is.tracks[k], Math.min(is.frames - 1, frame - own.from))) as any);
       return { view: own.base ? from(v, own.base) : v, film: { name: own.fileName || own.name, source: own.file, start: own.from, end: Math.min(own.to, own.from + own.frames), overridesBcsv: true } };
     }
     if (over) return null;
     for (const m of this.show?.members || []) {
-      const a = stateAt(m.cues, frame, m.anims).anim, film = a && m.films.get(a.name);
-      if (!film) continue;
-      const t = Math.max(0, Math.min(film.frames - 1, frame - a.from)), v = viewOf(["px", "py", "pz", "tx", "ty", "tz", "roll", "fov"].map((k) => valueAt(film.tracks[k], t)) as any), at = this.#moved(m.entry, frame, m);
-      return { view: at ? from(v, at) : v, film: { name: film.fileName || a.name, source: m.archive || m.model.split("|")[0], start: a.from, end: a.from + film.frames, overridesBcsv: false } };
+      const a = stateAt(m.cues, frame, m.anims).anim, was = a && m.films.get(a.name);
+      if (!was) continue;
+      const film = now(m.archive || m.model.split("|")[0], was.fileName || a.name, was), t = Math.max(0, Math.min(film.frames - 1, frame - a.from)), v = viewOf(["px", "py", "pz", "tx", "ty", "tz", "roll", "fov"].map((k) => valueAt(film.tracks[k], t)) as any), at = this.#moved(m.entry, frame, m);
+      return { view: at ? from(v, at) : v, film: { name: was.fileName || a.name, source: m.archive || m.model.split("|")[0], start: a.from, end: a.from + film.frames, overridesBcsv: false } };
     }
     return null;
   }
@@ -370,32 +389,41 @@ class Scene {
   wipeAt(frame: number) { let out = { colour: "#000", amount: 0, circle: false }; for (const e of this.cut.events("wipe").filter((x: any) => x.part && x.start <= frame).sort((a: any, b: any) => a.start - b.start)) { const t = e.row.WipeType >= 2 ? 1 : Math.min(1, (frame - e.start) / Math.max(1, e.row.WipeFrame > 0 ? e.row.WipeFrame : 60)); out = { colour: /^白/.test(e.row.WipeName) ? "#fff" : "#000", amount: e.row.WipeType % 2 ? t : 1 - t, circle: /円|クッパ/.test(e.row.WipeName) }; } return out; }
 
   // ---- Playing
-  seek(frame: number) { this.head = Math.max(0, Math.round(frame)); this.bump(); }
-  setSpeed(v: number) { const was = this.playing; if (was) this.stop(); this.speed = v; this.bump(); if (was) this.play(); }
-  setLoopPart(on: boolean) { this.loopPart = on; this.bump(); }
+  /** Moves the playhead. A scene that plays goes on from there. */
+  seek(frame: number) { this.head = Math.max(0, Math.round(frame)); if (this.playing) { if (this.head >= this.cut.layout().end - 1) this.stop(); else { this.#start(); this.#tune(); } } this.bump(); }
+  setSpeed(v: number) { this.speed = v; if (this.playing) this.#start(); this.bump(); }
+  setLoopPart(on: boolean) { this.loopPart = on; if (this.playing) this.#start(); this.bump(); }
   stepPart(dir: -1 | 1) {
     if (!this.cut) return; const parts = this.cut.layout().parts; if (!parts.length) return;
     const cur = this.partAt(), idx = cur ? cur.index : 0;
-    const target = dir < 0 && cur && this.head > cur.start + 5 ? cur : parts[Math.max(0, Math.min(parts.length - 1, idx + dir))];
-    if (target) { this.stop(); this.select("time", target.row); this.seek(target.start); }
+    const target = dir < 0 && cur && this.head > cur.start + (this.playing ? 30 : 5) ? cur : parts[Math.max(0, Math.min(parts.length - 1, idx + dir))];
+    if (target) { this.select("time", target.row); this.seek(target.start); }
   }
   toggle() { if (this.playing) this.stop(); else this.play(); }
-  stop() { if (!this.playing) return; this.playing = false; cancelAnimationFrame(this.#raf); player.stop(); this.bump(); }
+  stop() { this.#until = 0; if (!this.playing) return; this.playing = false; cancelAnimationFrame(this.#raf); player.stop(); this.bump(); }
+  /** Plays only up to a frame: to look at one shot. */
+  playTo(end: number) { this.#until = end; this.play(); }
+  #until = 0;
+  #run = { from: 0, clock: 0, last: 0, quiet: Infinity, lo: 0, end: 0, loop: false, stamp: -1 };
+  // The clock starts at the playhead: when the scene begins to play, and again when something moves the playhead or changes the scene on the way.
+  #start() {
+    const l = this.cut.layout(), part = this.loopPart ? this.partAt() : null, lo = part ? part.start : 0, hi = part ? part.start + Math.max(1, part.length) : l.end; if (this.head >= hi - 1 || this.head < lo) this.head = lo;
+    const stop = part ? undefined : l.parts.filter((p: any) => p.row.SuspendFlag > 0).map((p: any) => p.start + p.length).find((s: number) => s > this.head); this.#run = { from: this.head, clock: performance.now(), last: this.head - 1, quiet: Infinity, lo, end: this.#until > this.head && !part ? Math.min(stop ?? hi, this.#until) : stop ?? hi, loop: !!part, stamp: ed.game.history.version }; if (this.#until <= this.head) this.#until = 0;
+  }
+  // After a jump: the music that has started by then and not faded out, from where it would be.
+  #tune() {
+    let due: { id: string; at: number } | null = null; for (const e of this.cut.events("sound").filter((e: any) => e.part && e.start < this.head).sort((a: any, b: any) => a.start - b.start)) { const r = e.row; if (r.BgmWipeoutFrame >= 0) { if (e.start + r.BgmWipeoutFrame > this.head) this.#run.quiet = e.start + r.BgmWipeoutFrame; else due = null; } if (r.Bgm) { due = { id: r.Bgm, at: e.start }; this.#run.quiet = Infinity; } }
+    if (!due) { player.stop(); return; } if (player.playing && String(player.id).endsWith(due.id)) return; const at = (this.head - due.at) / 60; void listen(due.id).then(() => { if (!this.playing) player.stop(); else if (player.playing && at < player.length) player.seek(at); });
+  }
   play() {
-    if (!this.cut) return; const l = this.cut.layout();
-    const cur = this.loopPart ? this.partAt() : null;
-    const lo = cur ? cur.start : 0, hi = cur ? cur.start + Math.max(1, cur.length) : l.end;
-    if (this.head >= hi - 1 || this.head < lo) this.head = lo;
-    this.playing = true; let from = this.head, t0 = performance.now(), last = this.head - 1, quiet = Infinity;
-    const stops = cur ? [] : l.parts.filter((p: any) => p.row.SuspendFlag > 0).map((p: any) => p.start + p.length);
-    const end = stops.find((s: number) => s > this.head) ?? hi;
+    if (!this.cut) return; this.#start(); this.playing = true;
     const step = () => {
-      if (!this.playing) return; const f = Math.min(end, from + (performance.now() - t0) * 0.06 * this.speed);
-      for (const e of this.cut.events("sound", l)) if (e.part && e.start > last && e.start <= f) { const r = e.row; if (r.BgmWipeoutFrame >= 0) quiet = e.start + r.BgmWipeoutFrame; if (r.Bgm) { quiet = Infinity; if (!player.playing || !String(player.id).endsWith(r.Bgm)) void listen(r.Bgm); } for (const s of [r.SystemSe, r.ActionSe]) if (s) void this.playEffect(s); }
-      if (f >= quiet) { player.stop(); quiet = Infinity; } last = f; this.head = f;
-      if (f >= end) {
-        if (this.loopPart && cur) { from = lo; t0 = performance.now(); last = lo - 1; this.head = lo; this.bump(); this.#raf = requestAnimationFrame(step); return; }
-        this.playing = false; this.head = Math.round(end); if (end >= l.end) player.stop(); this.bump(); return;
+      if (!this.playing) return; if (this.#run.stamp !== ed.game.history.version) this.#start(); const run = this.#run, l = this.cut.layout(), f = Math.min(run.end, run.from + (performance.now() - run.clock) * 0.06 * this.speed);
+      for (const e of this.cut.events("sound", l)) if (e.part && e.start > run.last && e.start <= f) { const r = e.row; if (r.BgmWipeoutFrame >= 0) run.quiet = e.start + r.BgmWipeoutFrame; if (r.Bgm) { run.quiet = Infinity; if (!player.playing || !String(player.id).endsWith(r.Bgm)) void listen(r.Bgm); } for (const s of [r.SystemSe, r.ActionSe]) if (s) void this.playEffect(s); }
+      if (f >= run.quiet) { player.stop(); run.quiet = Infinity; } run.last = f; this.head = f;
+      if (f >= run.end) {
+        if (run.loop) { Object.assign(run, { from: run.lo, clock: performance.now(), last: run.lo - 1 }); this.head = run.lo; this.bump(); this.#raf = requestAnimationFrame(step); return; }
+        this.playing = false; this.head = Math.round(run.end); if (run.end >= l.end || this.#until) player.stop(); if (this.#until) this.head--; this.#until = 0; this.bump(); return;
       }
       this.bump(); this.#raf = requestAnimationFrame(step);
     }; this.bump(); this.#raf = requestAnimationFrame(step);
@@ -548,13 +576,8 @@ class Scene {
     ed.edit("Remove actor from cutscene", [item.table], () => { item.row.DemoGroupId = -1; });
     ed.viewport?.sync(); this.bump();
   }
-  /** Clears cached .canm animations so edits made in the 3D flight editor show up right away in Cutscenes. */
-  invalidateAnims() {
-    this.#anims.clear();
-    this.show = null;
-    this.animStamp++;
-    this.bump();
-  }
+  /** After a change of a flight in the 3D view: the lists of flights and the picture are made again. */
+  invalidateAnims() { this.animStamp++; this.redraw(); }
   /** Opens this cutscene's galaxy in the 3D editor if it is not open yet, and waits until the viewport is ready. */
   async #ensureOpenGalaxy(): Promise<boolean> {
     if (!this.inOpenGalaxy) {
@@ -571,7 +594,8 @@ class Scene {
     await this.gather().catch(() => {});
     return true;
   }
-  #anchorMatrix(at: any): { matrix: THREE.Matrix4 | null; invMatrix: THREE.Matrix4 | null } {
+  /** Where the keyframes of a camera are told from that is kept with somebody. */
+  anchorOf(at: any): { matrix: THREE.Matrix4 | null; invMatrix: THREE.Matrix4 | null } {
     if (!at?.pose || !at?.world) return { matrix: null, invMatrix: null };
     const matrix = new THREE.Matrix4().extractRotation(at.pose).setPosition(new THREE.Vector3().setFromMatrixPosition(at.world));
     return { matrix, invMatrix: matrix.clone().invert() };
@@ -590,7 +614,7 @@ class Scene {
       const m = (this.show?.members || []).find((x: any) => String(x.archive || x.model.split("|")[0]).toLowerCase() === film.source.toLowerCase());
       if (m) anchor = this.#moved(m.entry, atFrame, m) || m.base;
     }
-    const { matrix, invMatrix } = this.#anchorMatrix(anchor);
+    const { matrix, invMatrix } = this.anchorOf(anchor);
     intro.openCutsceneFlight({
       title: `${spaced(film.name.replace(/\.canm$/i, ""))}.canm`,
       subtitle: `ObjectData/${film.source}.arc`,
@@ -623,7 +647,7 @@ class Scene {
     const startFrame = ev ? ev.start : 0;
     const target = isMario(row.CameraTargetName) ? null : this.#moved(this.actor(row.CameraTargetName, row.CameraTargetCastID), atFrame);
     const anchor = target || this.marioAt(atFrame);
-    const { matrix, invMatrix } = this.#anchorMatrix(anchor);
+    const { matrix, invMatrix } = this.anchorOf(anchor);
     const initialFrame = Math.max(0, Math.round(atFrame - startFrame));
     intro.openCutsceneFlight({
       title: `${spaced(raw.replace(/\.canm$/i, ""))}.canm`,
@@ -636,68 +660,6 @@ class Scene {
       onChange: () => this.invalidateAnims(),
       onDone: () => { this.invalidateAnims(); ed.setWorkspace("cutscenes"); },
     });
-  }
-  /** Creates a brand-new .canm camera flight inside the target actor's archive and opens it in the 3D keyframe editor. */
-  async createRowFlight(row: any) {
-    if (!this.cut) return;
-    if (!(await this.#ensureOpenGalaxy())) return;
-    const l = this.cut.layout(), ev = this.cut.events("camera", l).find((e: any) => e.row === row);
-    const defaultSec = Math.max(1, Math.round(((ev?.length || 180) / 60) * 10) / 10);
-    // Resolve candidate actor archives (SMG loads AnimCameraName from the target object's ObjectData archive).
-    const actorOpts = this.actors().filter((a: any) => !isMario(a.value) && (objectOf(a.value) || a.value));
-    const currentTarget = !isMario(row.CameraTargetName) ? row.CameraTargetName : (actorOpts[0]?.value || "");
-    const baseName = `Demo${String(this.item?.sheet || "Cutscene").replace(/[^A-Za-z0-9_]/g, "")}Cam`;
-    const fields: any[] = [
-      { key: "name", label: "Flight file name", type: "text", value: baseName, hint: "Saved as <Name>.canm inside the target object's archive." },
-      { key: "seconds", label: "Length (seconds)", type: "number", value: defaultSec, min: 0.5, max: 120, step: 0.5 },
-    ];
-    if (actorOpts.length > 0 && isMario(row.CameraTargetName)) {
-      fields.push({ key: "target", label: "Store in actor", type: "select", value: currentTarget, options: actorOpts.map((a: any) => [a.value, a.title]), hint: "Camera animations (.canm) are kept with the object they follow." });
-    }
-    const ans = await dialogs.form({ title: "New camera flight (.canm)", description: "Creates a keyframed 3D camera flight and opens it in the 3D view so you can place keyframes with K.", confirmLabel: "Create and edit in 3D", fields });
-    if (!ans) return;
-    const cleanName = String(ans.name || "").replace(/\.canm$/i, "").replace(/[^A-Za-z0-9_]/g, "");
-    if (!cleanName) { toast.error("Use letters, digits, or _ for the flight name"); return; }
-    const targetJp = ans.target || row.CameraTargetName;
-    if (isMario(targetJp)) { toast.error("Choose a target object first", { description: "Set \"Looks at\" to an object in the galaxy (or add an actor to this cutscene) so the .canm file has an archive to live in." }); return; }
-    const obj = objectOf(targetJp) || targetJp, model = modelNameOf(obj) || obj;
-    const doc = (await ed.game.archive(`ObjectData/${obj}.arc`).catch(() => null)) || (await ed.game.archive(`ObjectData/${model}.arc`).catch(() => null));
-    if (!doc) { toast.error(`Archive ObjectData/${obj}.arc was not found`); return; }
-    const archiveName = doc.path.split("/").pop().replace(/\.arc$/i, "");
-    const fileName = `${cleanName}.canm`;
-    const frames = Math.max(30, Math.round((Number(ans.seconds) || 3) * 60));
-    const atFrame = ev ? ev.start : this.head;
-    const target = this.#moved(this.actor(targetJp, row.CameraTargetCastID), atFrame);
-    const anchor = target || this.marioAt(atFrame);
-    const { matrix, invMatrix } = this.#anchorMatrix(anchor);
-    const curView = this.seen(atFrame).view || ed.viewport.pose();
-    const startPose = worldToLocalPose({ eye: curView.eye.clone(), target: curView.target.clone(), up: curView.up.clone(), fov: curView.fov || 45 }, invMatrix);
-    const fl = S.newFlight([startPose], frames) as any;
-    fl.end = [0x3dcccccd, 0x45444954];
-    const data = S.flightFile(fl) as Uint8Array;
-    const existing = doc.files.find((x: any) => x.path.split("/").pop().toLowerCase() === fileName.toLowerCase());
-    const innerPath = existing?.path || fileName;
-    this.edit("New camera flight", () => {
-      doc.setFile(innerPath, data);
-      if (targetJp !== row.CameraTargetName) row.CameraTargetName = targetJp;
-      row.AnimCameraName = fileName;
-      row.AnimCameraStartFrame = 0; row.AnimCameraEndFrame = GLIDE;
-      // The camera stops flying with its part, so the part lasts as long as the flight.
-      if (ev?.part && ev.part.length < frames) ev.part.row[ev.part.sub ? "SubPartTotalStep" : "TotalStep"] = frames;
-    }, undefined, [doc]);
-    this.invalidateAnims();
-    intro.openCutsceneFlight({
-      title: `${spaced(cleanName)}.canm`,
-      subtitle: `ObjectData/${archiveName}.arc`,
-      doc,
-      path: innerPath,
-      matrix,
-      invMatrix,
-      initialFrame: 0,
-      onChange: () => this.invalidateAnims(),
-      onDone: () => { this.invalidateAnims(); ed.setWorkspace("cutscenes"); },
-    });
-    toast("Camera flight created", { description: "Move the playhead, fly to another view, and press K to animate the camera." });
   }
   /** Switches to the 3D view to place a trigger area (SwitchArea / SwitchCube) wired straight to this cutscene. */
   placeTriggerArea() {
@@ -746,8 +708,10 @@ class Scene {
   deleteScene() {
     const item = this.item, e = this.entry; if (!this.inOpenGalaxy || !item?.own || !e) return; const { places, cameras } = this.#own(), groups = this.groups, cast = this.cast, was = `e:${this.demo}[`, sw = e.row.SW_APPEAR;
     // The areas that only start this scene go with it.
-    const uses = sw >= 0 ? switchUses(ed.stage).filter((u: any) => u.id === sw && u.item.row !== e.row && (u.scope === "*" || u.scope === e.zone.name)) : [], areas = uses.every((u: any) => u.item.kind === "area" && u.role === "sets") ? uses.map((u: any) => u.item) : [], helpers = cast.filter((i) => i.row.name === HELPER), gone = [...groups, ...places, ...areas, ...helpers];
-    this.edit("Delete the cutscene", () => { for (const i of cast) i.row.DemoGroupId = -1; for (const i of gone) i.table.rows = i.table.rows.filter((r: any) => r !== i.row); for (const c of cameras) c.rows = c.rows.filter((r: any) => !String(r.id).startsWith(was)); dropCutscene(this.cut); }, undefined, [...new Set([...gone, ...cast].map((i) => i.table)), ...cameras]);
+    const uses = sw >= 0 ? switchUses(ed.stage).filter((u: any) => u.id === sw && u.item.row !== e.row && (u.scope === "*" || u.scope === e.zone.name)) : [], areas = uses.every((u: any) => u.item.kind === "area" && u.role === "sets") ? uses.map((u: any) => u.item) : [], helpers = cast.filter((i) => unseen(i.row)), gone = [...groups, ...places, ...areas, ...helpers];
+    // The keyframes of its moving cameras, in the files that are open.
+    const last = (p: string) => p.split("/").pop()!.toLowerCase(), films = new Set(this.cut.rows("camera").map((r: any) => String(r.AnimCameraName || "").toLowerCase()).filter((n: string) => n.startsWith(`${placePrefix(item.sheet)}cam`.toLowerCase()))), docs = films.size ? ([...ed.game.docs.values()] as any[]).filter((d) => d?.files?.some?.((f: any) => films.has(last(f.path)))) : [];
+    this.edit("Delete the cutscene", () => { for (const d of docs) for (const f of [...d.files]) if (films.has(last(f.path))) d.removeFile(f.path); for (const i of cast) i.row.DemoGroupId = -1; for (const i of gone) i.table.rows = i.table.rows.filter((r: any) => r !== i.row); for (const c of cameras) c.rows = c.rows.filter((r: any) => !String(r.id).startsWith(was)); dropCutscene(this.cut); }, undefined, [...new Set([...gone, ...cast].map((i) => i.table)), ...cameras, ...docs]);
     ed.viewport?.sync(); this.tidy(); toast(`${e.row.DemoName || item.sheet} is deleted`, { action: { label: "Undo", onClick: () => ed.undo() } });
   }
   /** The tables of a new cutscene and its entry in the open galaxy. around: the one Mario comes near to start it. */

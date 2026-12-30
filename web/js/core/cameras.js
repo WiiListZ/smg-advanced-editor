@@ -120,6 +120,20 @@ export function fitCamera(row, stand, eye) {
   const out = {}; for (const f of free.flatMap((x) => (x === '~' ? ['axis.X', 'axis.Y'] : [x]))) { let v = best.r[f]; if (isAngle(type, f)) { while (v > Math.PI) v -= 2 * Math.PI; while (v < -Math.PI) v += 2 * Math.PI; v = Math.round(v * 1e4) / 1e4; } else v = Math.round(v); out[f] = v; }
   return out;
 }
+// Types that look at Mario, or at a point beside him that goes along with him.
+const WATCHES = new Set(['CAM_TYPE_XZ_PARA', 'CAM_TYPE_OBJ_PARALLEL', 'CAM_TYPE_CUBE_PLANET', 'CAM_TYPE_TOWER', 'CAM_TYPE_TRUNDLE', 'CAM_TYPE_EYEPOS_FIX', 'CAM_TYPE_FOLLOW', 'CAM_TYPE_WONDER_PLANET', 'CAM_TYPE_2D_SLIDE']);
+/**
+ * The values that make a camera show a view { eye, target } as nearly as its type can: { field: value }, or null.
+ * One that stands still shows exactly that. One that follows Mario goes on following him: it goes round him, and
+ * what it looks at moves away from him by as much as the view did.
+ */
+export function aimCamera(row, stand, view) {
+  const now = cameraPose(row, stand), type = row.camtype; if (!now || !FREE[type]) return null;
+  const inv = stand.zone.clone().invert(), by = view.target.clone().sub(now.target), far = by.length(), out = {}, write = (n, v) => ['X', 'Y', 'Z'].forEach((a, i) => { out[`${n}.${a}`] = Math.round(v.toArray()[i]); });
+  if (type === 'CAM_TYPE_POINT_FIX') write('wpoint', vec(row, 'wpoint').applyMatrix4(stand.zone).add(by).applyMatrix4(inv));
+  else if (far > 0.5 && WATCHES.has(type)) write('woffset', vec(row, 'woffset').add(turn(by.normalize(), inv).multiplyScalar(far)));
+  return { ...out, ...fitCamera({ ...row, ...out }, stand, view.eye) };
+}
 /** Which field turns the camera round Mario and which lifts it, for the dials: angle on the dial = value * sign + from. */
 export const TURN = { CAM_TYPE_XZ_PARA: { side: ['angleA', 1, -Math.PI / 2], rise: ['angleB', 1] }, CAM_TYPE_OBJ_PARALLEL: { side: ['angleB', 1, 0], rise: ['angleA', -1], faces: true }, CAM_TYPE_CUBE_PLANET: { side: ['angleB', 1, 0], rise: ['angleA', 1], faces: true }, CAM_TYPE_POINT_FIX: { side: ['axis.Y', 1, 0], rise: ['axis.X', 1], point: true }, CAM_TYPE_FOLLOW: { rise: ['angleA', 1], faces: true }, CAM_TYPE_WONDER_PLANET: { rise: ['angleA', 1], faces: true }, CAM_TYPE_TOWER: { rise: ['angleB', 1] }, CAM_TYPE_TRUNDLE: { rise: ['angleA', 1] } };
 /** Types whose "wpoint" is a point of the world one can pull: what it is. */

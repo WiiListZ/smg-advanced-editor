@@ -16,27 +16,34 @@ function useTurn(onAngle: (x: number, y: number, done: boolean) => void) {
   return { onPointerDown: (e: React.PointerEvent) => { if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); down.current = true; const [x, y] = at(e); onAngle(x, y, false); }, onPointerMove: (e: React.PointerEvent) => { if (down.current) { const [x, y] = at(e); onAngle(x, y, false); } }, onPointerUp: (e: React.PointerEvent) => { if (!down.current) return; down.current = false; const [x, y] = at(e); onAngle(x, y, true); } };
 }
 const Eye = ({ x, y, angle }: { x: number; y: number; angle: number }) => <g transform={`translate(${x} ${y}) rotate(${angle * DEG})`}><path d="M -5 -4 H 4 V 4 H -5 Z M 4 -2 L 9 -5 V 5 L 4 2 Z" fill="#ff3434" /></g>;
-/** Seen from above, seen from the side, and how far: only the ones the type has. */
-export function Dials({ row, onValue }: { row: any; onValue: (values: any, done: boolean) => void }) {
+/** A value on a slider with its name and what it is now. */
+export function Slide({ label, shown, value, min = 0, max = 1000, dial, onValue }: { label: string; shown: string; value: number; min?: number; max?: number; dial?: string; onValue: (v: number, done: boolean) => void }) {
+  const done = (e: React.SyntheticEvent<HTMLInputElement>) => onValue(Number(e.currentTarget.value), true);
+  return <label className="flex min-w-0 flex-col gap-1"><span className="flex gap-2 text-[11px] text-muted-foreground"><span className="min-w-0 flex-1 truncate">{label}</span><span className="tabular-nums text-foreground">{shown}</span></span>
+    <input type="range" min={min} max={max} aria-label={label} data-dial={dial} className="h-4 w-full cursor-pointer accent-primary" value={Math.max(min, Math.min(max, Math.round(value)))} onChange={(e) => onValue(Number(e.target.value), false)} onPointerUp={done} onKeyUp={done} /></label>;
+}
+/** How a camera stands, to be turned by hand: seen from above, seen from the side, and how far. Only what its type has. */
+export function Dials({ row, onValue, children }: { row: any; onValue: (values: any, done: boolean) => void; children?: React.ReactNode }) {
   const T = (TURN as any)[row.camtype] as any; const range = row.camtype === "CAM_TYPE_FOLLOW" || row.camtype === "CAM_TYPE_WONDER_PLANET", far = range ? ((row["axis.X"] || 1200) + (row["axis.Y"] || 800)) / 2 : row.dist, what = T?.point ? "the point" : "Mario";
   const side = T?.side ? wrap(row[T.side[0]] * T.side[1] + T.side[2]) : 0, rise = T?.rise ? wrap(row[T.rise[0]] * T.rise[1]) : 0, r4 = (n: number) => Math.round(n * 1e4) / 1e4, snap = (a: number) => { const d = a * DEG, n = Math.round(d / 15) * 15; return Math.abs(d - n) < 2.5 ? n / DEG : a; };
   const above = useTurn((x, y, done) => onValue({ [T.side[0]]: r4(wrap((snap(Math.atan2(x, y)) - T.side[2]) * T.side[1])) }, done)), beside = useTurn((x, y, done) => onValue({ [T.rise[0]]: r4(Math.max(-1.55, Math.min(1.55, snap(Math.atan2(-y, Math.max(0.001, x + 30))))) * T.rise[1]) }, done));
-  if (!T) return null; const R = 38, sx = Math.sin(side) * R, sy = Math.cos(side) * R, L = 62, rx = -30 + Math.cos(rise) * L, ry = -Math.sin(rise) * L * 0.72, steps = Math.log(20000 / 200), setFar = (v: number, done: boolean) => { const d = Math.round(200 * Math.exp((v / 1000) * steps) / 10) * 10; onValue(range ? { "axis.X": Math.round((row["axis.X"] || 1200) * d / far), "axis.Y": Math.round((row["axis.Y"] || 800) * d / far) } : { dist: d }, done); };
-  const head = "text-[11px] text-muted-foreground", face = "size-28 shrink-0 cursor-grab touch-none rounded-md border bg-black/20 active:cursor-grabbing";
+  const steps = Math.log(20000 / 200), setFar = (v: number, done: boolean) => { const d = Math.round(200 * Math.exp((v / 1000) * steps) / 10) * 10; onValue(range ? { "axis.X": Math.round((row["axis.X"] || 1200) * d / far), "axis.Y": Math.round((row["axis.Y"] || 800) * d / far) } : { dist: d }, done); };
+  const R = 38, sx = Math.sin(side) * R, sy = Math.cos(side) * R, L = 62, rx = -30 + Math.cos(rise) * L, ry = -Math.sin(rise) * L * 0.72;
+  const head = "text-[11px] text-muted-foreground", face = "size-20 shrink-0 cursor-grab touch-none rounded-md border bg-black/20 active:cursor-grabbing";
   return (
-    <div className="flex flex-col gap-3" data-dials>
-      <div className="flex gap-3">
-        {T.side && <div className="flex flex-col items-center gap-1"><svg viewBox="-50 -50 100 100" className={face} role="slider" aria-label={`Around ${what}`} aria-valuenow={Math.round(side * DEG)} data-dial="side" {...above}>
+    <div className="flex min-w-0 items-center gap-4" data-dials>
+        {T?.side && <div className="flex flex-col items-center gap-1"><svg viewBox="-50 -50 100 100" className={face} role="slider" aria-label={`Around ${what}`} aria-valuenow={Math.round(side * DEG)} data-dial="side" {...above}>
           <circle r={R} fill="none" stroke="currentColor" strokeOpacity="0.25" />{Array.from({ length: 8 }, (_, i) => <line key={i} x1="0" y1={R - 3} x2="0" y2={R + 3} stroke="currentColor" strokeOpacity="0.35" transform={`rotate(${i * 45})`} />)}
           <path d={`M 0 0 L ${sx} ${sy}`} stroke="#ff3434" strokeOpacity="0.5" strokeDasharray="3 2" /><circle r="5" fill="#ff8a3c" />{T.faces && <path d="M -3.5 6 L 0 12 L 3.5 6 Z" fill="#ff8a3c" />}<Eye x={sx} y={sy} angle={Math.atan2(-sy, -sx)} />
         </svg><span className={head}>From above</span></div>}
-        {T.rise && <div className="flex flex-col items-center gap-1"><svg viewBox="-50 -50 100 100" className={face} role="slider" aria-label={`Height over ${what}`} aria-valuenow={Math.round(rise * DEG)} data-dial="rise" {...beside}>
+        {T?.rise && <div className="flex flex-col items-center gap-1"><svg viewBox="-50 -50 100 100" className={face} role="slider" aria-label={`Height over ${what}`} aria-valuenow={Math.round(rise * DEG)} data-dial="rise" {...beside}>
           <line x1="-46" y1="0" x2="46" y2="0" stroke="currentColor" strokeOpacity="0.35" /><path d={`M -30 ${-L * 0.72} A ${L} ${L * 0.72} 0 0 1 -30 ${L * 0.72}`} fill="none" stroke="currentColor" strokeOpacity="0.25" />
           <path d={`M -30 0 L ${rx} ${ry}`} stroke="#ff3434" strokeOpacity="0.5" strokeDasharray="3 2" /><circle cx="-30" cy="-4" r="4.5" fill="#ff8a3c" /><Eye x={rx} y={ry} angle={Math.atan2(-ry, -30 - rx)} />
         </svg><span className={head}>From the side</span></div>}
+      <div className="flex min-w-40 max-w-80 flex-1 flex-col gap-2.5">
+        {(T || row.camtype === "CAM_TYPE_2D_SLIDE") && <Slide label={range ? "Distance, about" : `Distance from ${what}`} shown={String(Math.round(far))} dial="far" value={Math.log(Math.max(200, far) / 200) / steps * 1000} onValue={setFar} />}
+        {children}
       </div>
-      <label className="flex flex-col gap-1.5"><span className={cn(head, "flex")}><span className="flex-1">{range ? "Distance, between nearest and farthest" : `Distance from ${what}`}</span><span className="tabular-nums text-foreground">{Math.round(far)}</span></span>
-        <input type="range" min={0} max={1000} aria-label="Distance" data-dial="far" className="h-4 w-full cursor-pointer accent-primary" value={Math.max(0, Math.min(1000, Math.round(Math.log(Math.max(200, far) / 200) / steps * 1000)))} onChange={(e) => setFar(Number(e.target.value), false)} onPointerUp={(e) => setFar(Number(e.currentTarget.value), true)} onKeyUp={(e) => setFar(Number(e.currentTarget.value), true)} /></label>
     </div>
   );
 }

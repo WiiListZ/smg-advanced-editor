@@ -90,6 +90,14 @@ export const SHORTCUT_GROUPS = [
     { keys: 'Space', action: 'Play and stop' },
     { keys: 'Esc', action: 'Close the timeline' },
   ] },
+  { title: 'Cameras while playing', items: [
+    { keys: ', / .', action: 'Previous or next camera' },
+    { keys: 'Drag in the picture', action: 'The camera goes round Mario; right button or Shift moves what it looks at' },
+    { keys: 'Wheel', action: 'Camera closer or farther' },
+    { keys: 'Click the ground', action: 'Mario stands there' },
+    { keys: 'W A S D / arrows', action: 'Walk Mario, after Walk Mario is pressed; Shift is faster' },
+    { keys: 'K', action: 'Bring the camera to the 3D view, when seen from outside' },
+  ] },
   { title: 'Cutscenes', items: [
     { keys: 'Space', action: 'Play and stop' },
     { keys: 'Left / Right', action: 'One frame; with Shift ten' },
@@ -102,6 +110,7 @@ export const SHORTCUT_GROUPS = [
     { keys: '2 / 3 / 4 / 5', action: 'Add for Mario, a character, a sound or a fade' },
     { keys: 'Drag in the picture', action: 'Move somebody, or turn the camera; right button or Shift slides it' },
     { keys: 'Wheel in the picture', action: 'Camera closer or farther' },
+    { keys: 'K', action: 'Keyframe at the playhead, when the camera moves' },
     { keys: ', / .', action: 'Shorter or longer clip (with Shift, half a second)' },
     { keys: 'S', action: 'Cut the current step at the playhead' },
     { keys: 'Ctrl+D', action: 'Duplicate what is selected' },

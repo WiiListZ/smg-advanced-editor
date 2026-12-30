@@ -1,7 +1,7 @@
 // What the tracks of a cutscene are called, and what one thing on the time line does, in a few words.
 import { Camera, Columns2, Film, PersonStanding, Sparkles, Users, Volume2, type LucideIcon } from "lucide-react";
 import { ed } from "@/app/editor";
-import { nameTitle, scene, type Kind } from "@/app/cutscene";
+import { nameTitle, placePrefix, scene, type Kind } from "@/app/cutscene";
 import { spaced } from "../../../js/core/names.js";
 import { actionKind, actionName, wipeName } from "../../../js/data/cutscene-words.js";
 import { effectTitle } from "../../../js/formats/sounds.js";
@@ -25,7 +25,7 @@ const fades = (r: any) => { const name = wipeName(r.WipeName), how = r.WipeType 
 /** What one thing on the time line does, without saying who does it. */
 export function doing(kind: Kind, r: any): string {
   if (kind === "time") return nameTitle(r.PartName); if (kind === "subpart") return nameTitle(r.SubPartName);
-  if (kind === "camera") return r.AnimCameraName ? `Flies: ${spaced(r.AnimCameraName.replace(/\.canm$/i, ""))}` : `Looks at ${nameTitle(r.CameraTargetName) || "Mario"}`;
+  if (kind === "camera") return r.AnimCameraName ? (scene.item && r.AnimCameraName.toLowerCase().startsWith(`${placePrefix(scene.item.sheet)}cam`.toLowerCase()) ? "The camera moves" : `Flies: ${spaced(r.AnimCameraName.replace(/\.canm$/i, ""))}`) : `Looks at ${nameTitle(r.CameraTargetName) || "Mario"}`;
   if (kind === "player") return list([r.PosName && goes(r.PosName), r.BckName && `plays ${spaced(r.BckName)}`, r.Visible === 0 && "hidden", r.Visible === 1 && "seen again"], "choose what he does");
   if (kind === "action") { const k = actionKind(ed.game.id, r.ActionType) || "", only = /^only/.test(k); return list([!only && (k === "own" ? "plays its own part" : String(actionName(r.ActionType, ed.game.id)).toLowerCase()), r.AnimName && `plays ${spaced(r.AnimName)}`, r.PosName && goes(r.PosName)], "choose what it does"); }
   if (kind === "sound") return list([r.Bgm && trackTitle(r.Bgm), r.SystemSe && effectTitle(r.SystemSe), r.ActionSe && effectTitle(r.ActionSe), r.BgmWipeoutFrame >= 0 && "music fades out", r.ReturnBgm > 0 && "music comes back", r.AllSoundStopFrame >= 0 && "silence"], "choose a sound");

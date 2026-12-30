@@ -49,6 +49,7 @@ export class FlyCamera {
     el.addEventListener('wheel', (e) => {
       e.preventDefault(); if (!this.enabled) return; this.anim = null;
       if (this.drag?.kind === 'look' || this.flying) { this.speed = Math.min(20, Math.max(0.05, Math.round(this.speed * (e.deltaY < 0 ? 1.15 : 1 / 1.15) * 100) / 100)); this.onSpeed?.(this.speed); return; }
+      if (this.onWheel?.(e)) return;
       if (this.follow) this.#keep(Math.min(30000, Math.max(300, this.distance * (e.deltaY < 0 ? 1 / 1.15 : 1.15)))); else this.dolly(e); changed();
     }, { passive: false, signal: this.stop.signal });
     el.addEventListener('keydown', (e) => this.press(e), o);

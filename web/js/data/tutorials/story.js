@@ -74,7 +74,7 @@ export const STORY = [
         ['Press `Space` to see it.', 'Click its name at the top to give it another one.'],
       ] },
       { title: 'Tell the story', steps: [
-        ['Each card is a step of the scene: its picture, who does what, and the words.', 'Click the picture to go there. Click a line to see everything about it on the right.'],
+        ['Each card is a step of the scene: its picture, who does what, and the words.', 'Click the picture to go there, also while the scene plays. Click a line to see everything about it on the right.'],
         ['Under **What happens next?** choose what comes after the last step.', 'Somebody talks or does something, the camera shows something, the picture closes to black, or nothing for a moment. When it needs a new shot, the shot is made too.'],
         ['The **+** between two cards puts a step there.', 'To change the order, drag a card by its top.'],
         ['**At the same time…** adds something to a step.', 'A sound while somebody talks, a second character that waves.'],
@@ -83,9 +83,17 @@ export const STORY = [
       ] },
       { title: 'Direct it in the picture', steps: [
         ['Click somebody in the picture, then drag them where they should stand.', 'The small arrow beside the name turns them. They are there from the moment under the playhead.'],
-        ['Drag anywhere else to turn the camera around; drag with the right button to slide it; use the wheel to go closer.', 'This changes the shot you are looking at.'],
+        ['Drag anywhere else to turn the camera around; drag with the right button to slide it; use the wheel to go closer.', 'This changes the shot you are looking at. **Zoom** under the picture sets how wide it sees.'],
         ['Move the playhead and press **New shot** to cut to another view.', 'Choose whom it shows, how much of them and from which side: the picture shows it while you point at a button. The camera goes a little round when something stands in the way.'],
-        ['A new shot cuts. To let the camera travel there, set **Comes in** to **Glides there** and say how long it takes.', '**Make it move…** gives a shot keyframes of its own, for a flight. The last shot also says how the picture goes back to the game, under **After the scene**.'],
+        ['A new shot cuts. To let the camera travel there, set **Comes in** to **Glides there** and say how long it takes.', 'The last shot also says how the picture goes back to the game, under **After the scene**.'],
+      ] },
+      { title: 'Let the camera move', steps: [
+        ['Under the picture choose how the camera of this shot behaves.', '**Stands still** stays as it is. "Turns after" stays in its place and looks at somebody wherever they go. "Follows" goes along with them. What you see at this moment stays the same.'],
+        ['Choose **Moves**, then drag the picture.', 'The shot gets a line with a keyframe at both ends, and the playhead waits at the last one: drag to where the camera should arrive.'],
+        ['Click the line in the middle and drag the picture again.', 'That makes another keyframe. The key `K` makes one that changes nothing yet.'],
+        ['Drag a diamond to another time; click it and press `Delete` to take it away.', 'The list beside the line says how the camera passes it: smooth, straight, or with a stop.'],
+        ['Or take one of the **Ready moves**.', 'Closer, away, round to the left or right, up, or past. Its keyframes can be changed like your own.'],
+        ['Flights of the game work in the same way.', 'Go to a moment and drag the picture. The globe at the end of the line opens the flight in the 3D view, where its path is seen too.'],
       ] },
       { title: 'Say what happens', steps: [
         ['Press **Add**, or the key `A`.', 'Somebody talks, plays an animation, changes place, appears or disappears; music, a sound, a fade; more time. It happens at the playhead.'],

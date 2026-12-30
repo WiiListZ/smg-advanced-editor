@@ -25,7 +25,8 @@ import { modelNameOf } from "../../../js/data/object-models.js";
 import { effectTitle } from "../../../js/formats/sounds.js";
 import { GLIDE, glideIn, glideOut, setGlideIn, setGlideOut } from "../../../js/core/cutscene-shots.js";
 import { TALKS, WIPES, WIPE_TYPES, actionKind, actionNumber, actionsOf } from "../../../js/data/cutscene-words.js";
-import { showCamera } from "../level/CamerasPanel";
+import { playCamera } from "@/app/play-camera";
+import { makeMove, setWay } from "@/app/shot-camera";
 import { Talk, canTalk, writeTalk } from "../text/talk";
 import { DOES, PersonPicture, ShotPicker, WhoList, doesOf } from "./Choose";
 import { TodoList } from "./Todo";
@@ -230,11 +231,11 @@ function Way({ row, own }: { row: any; own: any }) {
 }
 function CameraFields({ row }: { row: any }) {
   const s = scene, set = (v: any, k?: string) => s.set("camera", row, v, k), anims = useFiles(isMario(row.CameraTargetName) ? null : objectOf(row.CameraTargetName), ".canm", s.animStamp), own = s.inOpenGalaxy ? s.cameraOf(row.PartName) : null, cam = own?.row, zone = s.inOpenGalaxy ? own?.zone || s.entry?.zone : null, many = s.cast.filter((i) => i.row.name === objectOf(row.CameraTargetName)).length > 1;
-  const edit = () => { ed.levelTab = "cameras"; ed.cameraTab = "play"; ed.setWorkspace("level"); ed.inspect({ type: "camera", zone: zone.name, row: cam }); showCamera(zone, cam); };
+  const edit = () => { ed.levelTab = "cameras"; ed.cameraTab = "play"; ed.setWorkspace("level"); playCamera.choose(zone, cam); };
   return <>
-    {row.AnimCameraName ? <div className="flex flex-col gap-2"><p className="m-0 text-xs text-muted-foreground">The camera flies along keyframes.</p><div className="flex flex-wrap gap-1.5"><Button size="sm" variant="secondary" className={small} data-edit-flight onClick={() => void s.editRowFlight(row, s.head)}><Film />Edit the flight in 3D…</Button><Button size="sm" variant="ghost" className={small} onClick={() => set({ AnimCameraName: "" })}>Make it stand still</Button></div></div>
+    {row.AnimCameraName ? <div className="flex flex-col gap-2"><p className="m-0 text-xs text-muted-foreground">The camera moves from one keyframe to the next. They are under the picture.</p><div className="flex flex-wrap gap-1.5"><Button size="sm" variant="secondary" className={small} data-edit-flight onClick={() => void s.editRowFlight(row, s.head)}><Film />Edit it in the 3D view…</Button><Button size="sm" variant="ghost" className={small} disabled={!s.inOpenGalaxy} onClick={() => { const e = shotsOf().find((x: any) => x.row === row); if (e && (s.head < e.start || s.head >= e.start + e.length)) s.seek(e.start); void setWay("still"); }}>Make it stand still</Button></div></div>
       : <div className="flex flex-col gap-2"><Title>What it shows</Title><ShotPicker fresh={false} row={row} />{s.inOpenGalaxy && <p className="m-0 text-xs leading-relaxed text-muted-foreground">Or drag the picture: left turns, right slides, the wheel goes closer.</p>}
-        <div className="flex flex-wrap gap-1.5">{cam && <Button size="sm" variant="secondary" className={small} data-edit-camera onClick={edit}><Camera />Move this camera in 3D…</Button>}{"AnimCameraName" in row && <Button size="sm" variant="secondary" className={small} title="A camera that moves during the shot, with keyframes" onClick={() => void s.createRowFlight(row)}><Film />Make it move…</Button>}</div></div>}
+        <div className="flex flex-wrap gap-1.5">{cam && <Button size="sm" variant="secondary" className={small} data-edit-camera onClick={edit}><Camera />Move this camera in 3D…</Button>}{s.inOpenGalaxy && "AnimCameraName" in row && <Button size="sm" variant="secondary" className={small} data-make-move title="The camera moves during the shot, from one keyframe to the next" onClick={() => { const e = shotsOf().find((x: any) => x.row === row); if (e && (s.head < e.start || s.head >= e.start + e.length)) s.seek(e.start); void makeMove(); }}><Film />Make it move</Button>}</div></div>}
     <Way row={row} own={own} />
     <When kind="camera" row={row} />
     <More>

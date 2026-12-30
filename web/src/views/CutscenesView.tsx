@@ -11,6 +11,7 @@ import { ed } from "@/app/editor";
 import { Empty, Hint, PanelHead, useJob } from "@/app/common";
 import { scene, seconds, useScene } from "@/app/cutscene";
 import { MARIO, act, begin, personBy, setShot } from "@/app/cutscene-direct";
+import { addKey, deleteKey, keyHere, picked, renameScene } from "@/app/shot-camera";
 import { dialogs } from "@/app/dialogs-store";
 import { useActivityNote } from "@/app/discord-activity";
 import { needMod, useMedia } from "@/app/media";
@@ -43,11 +44,13 @@ export function CutscenesView() {
       if ((e.ctrlKey || e.metaKey) && k === "d" && s.selected && s.selected.kind !== "subpart") { go(() => s.duplicateSelected()); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === " ") go(() => s.toggle());
+      else if ((e.key === "Delete" || e.key === "Backspace") && picked.key && keyHere(s.flightAt())?.key === picked.key) go(() => deleteKey(keyHere(s.flightAt()).n));
+      else if (k === "k" && s.inOpenGalaxy && s.flightAt()) go(addKey);
       else if ((e.key === "Delete" || e.key === "Backspace") && s.selected) go(() => s.removeSelected());
       else if (e.key === "Home") go(() => s.seek(0));
       else if (e.key === "End") go(() => s.seek(s.cut.layout().total));
-      else if (e.key === "ArrowRight") go(() => s.seek(s.head + (e.shiftKey ? 10 : 1)));
-      else if (e.key === "ArrowLeft") go(() => s.seek(s.head - (e.shiftKey ? 10 : 1)));
+      else if (e.key === "ArrowRight") go(() => { s.stop(); s.seek(s.head + (e.shiftKey ? 10 : 1)); });
+      else if (e.key === "ArrowLeft") go(() => { s.stop(); s.seek(s.head - (e.shiftKey ? 10 : 1)); });
       else if (e.key === "[") go(() => s.stepPart(-1));
       else if (e.key === "]") go(() => s.stepPart(1));
       else if (e.key === "," || e.key === "<") { if (s.selected) go(() => s.nudgeLength(-(e.shiftKey ? 30 : 5))); }
@@ -120,7 +123,7 @@ function List() {
 /** The name of the scene; of one made here it can be changed where it stands. */
 function SceneName() {
   const s = useScene(), title = s.item.own && s.demo ? s.demo : titleOfItem(s.item), [text, setText] = React.useState<string | null>(null); React.useEffect(() => { if (s.renaming) { s.renaming = false; setText(title); } });
-  if (!s.item.own || !s.inOpenGalaxy) return <>{title}</>; const done = () => { const v = text; setText(null); if (v !== null && v.trim() && v.trim() !== title) void s.renameScene(v); };
+  if (!s.item.own || !s.inOpenGalaxy) return <>{title}</>; const done = () => { const v = text; setText(null); if (v !== null && v.trim() && v.trim() !== title) void renameScene(v); };
   return text === null ? <button type="button" data-scene-name title="Rename" className="max-w-full cursor-text truncate rounded px-1 hover:bg-accent" onClick={() => setText(title)}>{title}</button> : <Input autoFocus value={text} aria-label="Name of the cutscene" className="h-6 w-64 px-1 text-[13px] font-semibold" onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") done(); if (e.key === "Escape") { e.preventDefault(); setText(null); } }} />;
 }
 function Stage({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean) => void }) {
@@ -133,7 +136,7 @@ function Stage({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean)
           {s.item.own && <DropdownMenuItem onSelect={() => { s.renaming = true; s.bump(); }}><PencilLine />Rename…</DropdownMenuItem>}<DropdownMenuItem onSelect={() => { if (needMod()) void begin({ does: "show", like: s.item }); }}><Copy />Make a copy in this galaxy</DropdownMenuItem>
           {s.item.own && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" data-delete-scene onSelect={() => s.deleteScene()}><Trash2 />Delete the cutscene</DropdownMenuItem></>}</DropdownMenuContent></DropdownMenu>}
       </PanelHead>
-      <ResizablePanelGroup direction="vertical" autoSaveId="cutscene-stage"><ResizablePanel defaultSize={54} minSize={20}><Picture /></ResizablePanel><ResizableHandle /><ResizablePanel defaultSize={46} minSize={25}>{asStory() ? <div className="flex h-full flex-col bg-sidebar" data-cutscene-story><Bar adding={adding} setAdding={setAdding} /><Story /></div> : <Timeline adding={adding} setAdding={setAdding} />}</ResizablePanel></ResizablePanelGroup>
+      <ResizablePanelGroup direction="vertical" autoSaveId="cutscene-stage"><ResizablePanel defaultSize={58} minSize={25}><Picture /></ResizablePanel><ResizableHandle /><ResizablePanel defaultSize={42} minSize={25}>{asStory() ? <div className="flex h-full flex-col bg-sidebar" data-cutscene-story><Bar adding={adding} setAdding={setAdding} /><Story /></div> : <Timeline adding={adding} setAdding={setAdding} />}</ResizablePanel></ResizablePanelGroup>
     </div>
   );
 }
