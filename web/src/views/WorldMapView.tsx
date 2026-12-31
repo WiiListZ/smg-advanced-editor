@@ -25,7 +25,7 @@ import { WorldMapView as MapView3D } from "../../js/editor/world-map-view.js";
 
 type Hit = { kind: "point" | "link" | "galaxy" | "part"; row: any };
 const memory = { no: 0, above: false, numbers: false, sky: true, snap: false };
-const TOOLS: [string, LucideIcon, string, string, string][] = [["select", MousePointer2, "Move", "Click something to see its values. Drag a point to move it, with what stands on it. Drag empty space to slide the map, the right button to turn it.", "V"], ["add", Plus, "Add points", "Each click on empty space puts a new point there, connected to the one chosen. Escape stops.", "A"], ["connect", Spline, "Connect", "Click one point and then another: a way joins them. Go on clicking to draw a longer way. Escape stops.", "C"]];
+const TOOLS: [string, LucideIcon, string, string, string][] = [["select", MousePointer2, "Move", "Click something to see its values. Drag a point to move it, with what stands on it. Drag empty space to slide the map, or use W A S D; the right button turns it.", "V"], ["add", Plus, "Add points", "Each click on empty space puts a new point there, connected to the one chosen. Escape stops.", "P"], ["connect", Spline, "Connect", "Click one point and then another: a way joins them. Go on clicking to draw a longer way. Escape stops.", "C"]];
 const PART_ICON: Record<string, string> = { StarCheckPoint: "★", TicoRouteCreator: "◆", EarthenPipe: "▮", WorldWarpPoint: "◎", StarPieceMine: "✦", StarRoadWarpPoint: "●" };
 /** The world a galaxy belongs to, also when it was changed and not saved yet. */
 const worldNow = (stage: string) => { const path = `StageData/${stage}/${stage}Scenario.arc`.toLowerCase(), doc = ed.game.docs.get(path), f = doc?.files?.find((x: any) => /galaxyinfo/i.test(x.path)); return f ? doc.table(f.path).rows[0]?.WorldNo || 0 : ed.worlds.get(stage) || 0; };
@@ -48,7 +48,7 @@ export function WorldMapView() {
   React.useEffect(() => { view?.setAbove(above); }, [view, above]);
   // Behind the window of another tool the map keeps its last picture. What was changed there is read again on the way back.
   const stamp = React.useRef(ed.previewStamp);
-  React.useEffect(() => { if (!view) return; view.paused = !front; if (front) { view.renew(stamp.current !== ed.previewStamp); stamp.current = ed.previewStamp; } }, [view, front, ed.previewStamp]);
+  React.useEffect(() => { if (!view) return; view.paused = !front; view.release(); if (front) { view.renew(stamp.current !== ed.previewStamp); stamp.current = ed.previewStamp; } }, [view, front, ed.previewStamp]);
   React.useEffect(() => { if (view && view.tool !== tool) view.setTool(tool); }, [view, tool]);
   const act = React.useRef<any>({}); act.current = {
     select: ({ hit, add }: any) => select(!hit ? (add ? live : []) : add ? (live.some((c) => c.row === hit.row) ? live.filter((c) => c.row !== hit.row) : [...live, hit]) : [hit]),
@@ -77,8 +77,8 @@ export function WorldMapView() {
     ...(hit ? [{ separator: true, label: "" }, { label: live.length > 1 ? `Delete ${live.length} things` : "Delete", icon: Trash2, shortcut: "Del", onSelect: remove }] : []),
   ] as Action[]; };
   React.useEffect(() => { const key = (e: KeyboardEvent) => {
-    if (!front || dialogs.stack.some((d) => !d.closing) || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest?.("input, textarea, [role=combobox], [role=menu], [role=listbox], [contenteditable=true]")) return; const k = e.key.toLowerCase(), done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-    if (e.key === "Escape" && (tool !== "select" || live.length)) { done(); if (tool !== "select") setTool("select"); else select([]); return; } if (!map) return;
+    if (!front || dialogs.stack.some((d) => !d.closing)) { view?.release(); return; } if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest?.("input, textarea, [role=combobox], [role=menu], [role=listbox], [contenteditable=true]")) { view?.release(); return; } const k = e.key.toLowerCase(), done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === "Escape" && (tool !== "select" || live.length)) { done(); if (tool !== "select") setTool("select"); else select([]); return; } if (!map) return; if (view?.press(e)) { done(); return; }
     const t = TOOLS.find((x) => x[4].toLowerCase() === k); if (t) { done(); setTool(t[0]); return; } if (k === "f") { done(); view?.frame(); } if (k === "t") { done(); setAbove(!above); } if (e.key === "Delete" || e.key === "Backspace") { done(); remove(); }
   }; window.addEventListener("keydown", key, true); return () => window.removeEventListener("keydown", key, true); });
 

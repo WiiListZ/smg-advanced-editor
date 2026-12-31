@@ -15,6 +15,8 @@ export class Speaker {
   async sound(w) { const x = this.same(w).data; return { pcm: [x.pcm], rate: SPEAKER_RATE, loop: x.loop }; }
   async original(w) { const raw = await this.game.readOriginal(PATH); if (!raw) throw new Error('The game folder is needed for the original sound'); const x = parseSpeakerWaves(this.#file(WAVES, parseRARC(raw).files).data)[w.index]; return { pcm: [x.pcm], rate: SPEAKER_RATE, loop: x.loop }; }
   async changed(w) { if (!this.game.modFiles.has(PATH.toLowerCase()) && !this.doc.dirty) return false; const o = await this.original(w); return !same(o.pcm[0], this.same(w).data.pcm); }
+  /** Puts the recording of the disc back. */
+  async restore(label, w) { await this.replace(label, w, await this.original(w)); }
   async replace(label, w, { pcm, rate, loop }) {
     const k = SPEAKER_RATE / rate, now = forSpeaker(pcm, rate), next = this.waves.map((x) => x.data); next[w.index] = { pcm: now, loop: loop ? [Math.round(loop[0] * k), Math.min(now.length, Math.round(loop[1] * k))] : null };
     this.game.edit(label, [this.doc], () => { this.doc.setFile(this.#file(WAVES).path, buildSpeakerWaves(next)); });

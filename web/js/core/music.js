@@ -53,6 +53,8 @@ export class Music {
   #choose(stage, star, id) {
     const t = this.scenario; if (id !== null) this.#extraRow(stage);
     const own = t.rows.find((r) => r.StageName === stage && r.ScenarioNo === star);
+    // Some galaxies only have rows for their stars: a row for all of them would never be read. The stars that play what is shown for the galaxy change.
+    if (id !== null && !star && !own) { const shown = this.trackOf(stage).id, stars = t.rows.filter((r) => r.StageName === stage && r.BgmIdName === shown); if (stars.length) { for (const r of stars) r.BgmIdName = id; return; } }
     if (id === null) { if (own && star) t.rows.splice(t.rows.indexOf(own), 1); return; }
     if (own) { own.BgmIdName = id; if (/^BGM_/.test(id) === false) own.StartType = own.StartType || 0; return; }
     const like = t.rows.find((r) => r.StageName === stage), row = newRow(t, { ...(like || {}), StageName: stage, ScenarioNo: star, BgmIdName: id }), last = t.rows.findLastIndex((r) => r.StageName === stage);
@@ -67,13 +69,23 @@ export class Music {
     const all = [...(extras || !this.scenario ? [] : [this.scenario]), ...(this.stage ? [this.stage] : [])]; if (!all.length || from === to) return;
     this.game.edit(`Music of ${to}`, [this.scenario, ...(this.stage ? [this.stage] : [])], () => { for (const t of all) { const rows = t.rows.filter((r) => r.StageName === from).map((r) => newRow(t, { ...r, StageName: to })); if (rows.length) t.rows = [...t.rows.filter((r) => r.StageName !== to), ...rows]; } this.#extraRow(to); });
   }
-  /** Galaxies whose stars or extras use a track's stream. */
-  usersOf(id) {
-    const s = this.streamOf(id), same = (x) => x && (x === id || (s && this.streamOf(x) === s)), out = new Set();
-    if (this.scenario) { for (const r of this.scenario.rows) if (same(r.BgmIdName)) out.add(r.StageName); for (const r of this.stage?.rows || []) if (EXTRA.some((f) => same(r[f]))) out.add(r.StageName); }
-    else for (const [k, [main, stars, extra]] of Object.entries(MUSIC_1)) if (same(main) || stars?.some(same) || extra.some(same)) out.add(k);
-    return [...out];
+  /** Where a track is heard, first where it is the music of a whole galaxy: [{ stage, star, except }], star 0 is the galaxy but for the
+   *  stars in except; and [{ stage, extra }], a place among the tracks that something inside the galaxy starts. */
+  placesOf(id) {
+    const s = this.streamOf(id), same = (x) => !!x && (x === id || (!!s && this.streamOf(x) === s)), whole = [], stars = [], extras = [];
+    if (this.scenario) {
+      for (const r of this.scenario.rows) { if (!same(r.BgmIdName)) continue; const rows = this.scenario.rows.filter((x) => x.StageName === r.StageName); if (!r.ScenarioNo) whole.push({ stage: r.StageName, star: 0, except: rows.filter((x) => x.ScenarioNo > 0 && !same(x.BgmIdName)).map((x) => x.ScenarioNo).sort((a, b) => a - b) }); else if (!rows.some((x) => !x.ScenarioNo && same(x.BgmIdName))) stars.push({ stage: r.StageName, star: r.ScenarioNo, except: [] }); }
+      for (const r of this.stage?.rows || []) EXTRA.forEach((f, extra) => { if (same(r[f])) extras.push({ stage: r.StageName, extra }); });
+    } else for (const [stage, [main, own, extra]] of Object.entries(MUSIC_1)) {
+      const plays = (own || []).map((x) => same(x || main)), all = plays.length && plays.every((x) => !x);
+      if (same(main) && !all) whole.push({ stage, star: 0, except: plays.flatMap((x, i) => (x ? [] : [i + 1])) }); else plays.forEach((x, i) => { if (x) stars.push({ stage, star: i + 1, except: [] }); });
+      // The music of the galaxy is among its extra tracks too, to come back to it: that says nothing new.
+      extra.forEach((x, i) => { if (same(x) && !same(main)) extras.push({ stage, extra: i }); });
+    }
+    return [...whole, ...stars, ...extras];
   }
+  /** Galaxies whose stars or extras use a track's stream. */
+  usersOf(id) { return [...new Set(this.placesOf(id).map((p) => p.stage))]; }
   /** Every track that can be chosen: [{ id, stream }], one for each stream and each instrument track in use. */
   list() {
     const out = new Map();

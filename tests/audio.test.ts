@@ -8,6 +8,8 @@ import { buildSpeakerWaves, forSpeaker, parseSpeakerWaves } from "../web/js/form
 import { addedTracks, parseSoundTable, withTracks } from "../web/js/formats/sound-table.js";
 import { MOST_NAMES, ObjectSounds, placeOf } from "../web/js/core/object-sounds.js";
 import { Speaker } from "../web/js/core/speaker.js";
+import { decodeWave, replaceWave, restoreWave, setWaveLoop } from "../web/js/formats/sounds.js";
+import { extraNumber, startedBy, startsOf } from "../web/js/core/music-starts.js";
 import { Music, trackTitle } from "../web/js/core/music.js";
 import { beginAt, doubled, forAudio, halved, moved, readSong, songFiles, splitAt, timeAt, withChord, withoutChord, withTempo } from "../web/js/core/songs.js";
 import { Arpeggios } from "../web/js/core/arpeggios.js";
@@ -90,6 +92,35 @@ test("a track of one's own: added to a galaxy, heard as loud as asked, saved, an
   await g.save(); expect(d.has("AudioRes/Stream/OwnWindyGarden.ast")).toBe(true); const back = await new Music(await open(d)).load(); expect([back.trackOf("NewGalaxy").id, back.volumeOf(id), back.volumeOf("MBGM_TWO"), back.stage.rows.length]).toEqual([id, 40, 33, 2]);
   await back.forget("NewGalaxy"); expect([back.multi.rows.length, back.params.rows.length, back.tracks.length, back.scenario.rows.length]).toEqual(was); expect(back.stage.rows.length).toBe(1); await back.game.save(); expect(d.has("AudioRes/Stream/OwnWindyGarden.ast")).toBe(false);
   for (let i = 0; i < 3; i++) g.history.undo(); expect(rows()).toEqual(was); expect(m.streams.has("STM_OWN_WindyGarden")).toBe(false);
+});
+
+test("where a track plays: the whole galaxy, a star, an extra track, each one by itself", async () => {
+  const files: any = music(), row = (StageName: string, ScenarioNo: number, BgmIdName: string) => ({ StageName, ScenarioNo, BgmIdName }), extras: [string, number][] = [["StageName", S], ...[0, 1, 2, 3, 4].flatMap((i): [string, number][] => [[`ChangeBgmIdName${i}`, S], [`ChangeBgmState${i}`, I]])];
+  files["AudioRes/Info/StageBgmInfo.arc"] = arc("StageBgmInfo", { "ScenarioBgmInfo.bcsv": table([["StageName", S], ["ScenarioNo", I], ["BgmIdName", S], ["StartType", I]], [row("OneGalaxy", 0, "MBGM_ONE"), row("OneGalaxy", 2, "MBGM_TWO"), row("StarsGalaxy", 1, "MBGM_ONE"), row("StarsGalaxy", 2, "MBGM_ONE"), row("StarsGalaxy", 3, "MBGM_TWO")]), "StageBgmInfo.bcsv": table(extras, [{ StageName: "OneGalaxy", ChangeBgmIdName1: "MBGM_TWO" }, { StageName: "StarsGalaxy" }]) });
+  const g = await open(disk(files)), m = await new Music(g).load();
+  expect(m.placesOf("MBGM_ONE")).toEqual([{ stage: "OneGalaxy", star: 0, except: [2] }, { stage: "StarsGalaxy", star: 1, except: [] }, { stage: "StarsGalaxy", star: 2, except: [] }]);
+  expect(m.placesOf("MBGM_TWO")).toEqual([{ stage: "OneGalaxy", star: 2, except: [] }, { stage: "StarsGalaxy", star: 3, except: [] }, { stage: "OneGalaxy", extra: 1 }]); expect(m.usersOf("MBGM_TWO")).toEqual(["OneGalaxy", "StarsGalaxy"]);
+  // One place changes and the others stay. A galaxy with rows for its stars alone changes them: the game would not read a row for all of them.
+  m.choose("OneGalaxy", 2, "MBGM_ONE"); expect(m.placesOf("MBGM_TWO").map((p: any) => p.stage)).toEqual(["StarsGalaxy", "OneGalaxy"]); expect(m.placesOf("MBGM_ONE")[0].except).toEqual([]);
+  m.choose("StarsGalaxy", 0, "MBGM_TWO"); expect(m.scenario.rows.filter((r: any) => r.StageName === "StarsGalaxy").map((r: any) => [r.ScenarioNo, r.BgmIdName])).toEqual([[1, "MBGM_TWO"], [2, "MBGM_TWO"], [3, "MBGM_TWO"]]);
+});
+test("what starts an extra track is found by the number the game gives it", async () => {
+  expect([extraNumber("smg1", 0), extraNumber("smg2", 0)]).toEqual([0, 1]);
+  const by = (name: string, ...args: number[]) => startedBy(Object.fromEntries([["name", name], ...args.map((v, i) => [`Obj_arg${i}`, v])])); expect([by("ChangeBgmCube", 0, 3), by("ChangeBgmCube", 1, 3, 2), by("ChangeBgmCube", -1, 3), by("RestartCube", 5, 1), by("EarthenPipe", 0, 0, 0, 0, 2), by("Coin", 1, 1, 1, 1, 1)]).toEqual([3, 2, -1, 1, 2, -1]);
+  const objs = table([["name", S], ...[0, 1, 2, 3, 4].map((i): [string, number] => [`Obj_arg${i}`, I])], [{ name: "EarthenPipe", Obj_arg4: 1 }]), areas = table([["name", S], ["Obj_arg0", I], ["Obj_arg1", I]], [{ name: "RestartCube", Obj_arg1: 1 }, { name: "RestartCube", Obj_arg1: 0 }]);
+  const g = await open(disk({ "StageData/OneGalaxy/OneGalaxyScenario.arc": arc("OneGalaxyScenario", { "ZoneList.bcsv": table([["ZoneName", S]], [{ ZoneName: "OneGalaxy" }, { ZoneName: "PipeZone" }]) }), "StageData/OneGalaxy/OneGalaxyMap.arc": arc("Stage", { "jmp/Placement/Common/AreaObjInfo": areas }), "StageData/PipeZone/PipeZoneMap.arc": arc("Stage", { "jmp/Placement/Common/ObjInfo": objs }) }));
+  expect((await startsOf(g, "OneGalaxy", 0)).sort()).toEqual(["pipe", "restart"]); expect(await startsOf(g, "OneGalaxy", 1)).toEqual([]);
+});
+test("a recording repeats from another place, and comes back as it was", () => {
+  // Two recordings one after the other, with a line of 36 bytes each in the table.
+  const line = (at: number, o = {}): any => ({ at, index: at / 36, offset: 0, size: 0, format: 0, rate: 32000, loop: false, loopStart: 0, loopEnd: 0, samples: 0, marks: [0, 0], ...o }), read = (t: Uint8Array): any[] => [0, 36].map((at) => { const v = new DataView(t.buffer, t.byteOffset); return line(at, { format: t[at + 1], rate: v.getFloat32(at + 4), offset: v.getUint32(at + 8), size: v.getUint32(at + 12), loop: v.getUint32(at + 16) !== 0, loopStart: v.getUint32(at + 20), loopEnd: v.getUint32(at + 24), samples: v.getUint32(at + 28), marks: [v.getInt16(at + 32), v.getInt16(at + 34)] }); });
+  const wave = (n: number, k: number) => Int16Array.from({ length: n }, (_, i) => Math.round(9000 * Math.sin(i / k))), file = (t: Uint8Array) => ({ waves: read(t) }), put = (s: any, i: number, o: any) => { const f = file(s.table); return replaceWave(s.table, s.aw, f, f.waves[i], o); };
+  const blank = new Uint8Array(72); new DataView(blank.buffer).setUint32(36 + 8, 32); let s: any = put({ table: blank, aw: new Uint8Array(64) }, 0, { pcm: wave(200, 9), rate: 32000, loop: [37, 180] }); s = put(s, 1, { pcm: wave(90, 5), rate: 16000, loop: null });
+  const [a, b] = read(s.table), pcm = decodeWave(s.aw, a).pcm[0]; expect([a.loop, a.loopStart, a.loopEnd, a.samples]).toEqual([true, 37, 180, 200]); expect(a.marks).toEqual([pcm[31], pcm[30]]); expect([b.loop, b.loopEnd, b.samples, b.offset]).toEqual([false, 90, 90, 128]);
+  // Only the line of this recording changes, and the same part again makes the same table.
+  const other = setWaveLoop(s.table, file(s.table), a, [70, 150], pcm), [now, next] = read(other); expect([now.loopStart, now.loopEnd, ...now.marks]).toEqual([70, 150, pcm[63], pcm[62]]); expect(next).toEqual(b); expect(setWaveLoop(other, file(other), now, [37, 180], pcm)).toEqual(s.table);
+  const none = read(setWaveLoop(s.table, file(s.table), a, null, pcm))[0]; expect([none.loop, none.loopEnd]).toEqual([false, 200]);
+  const longer = put(s, 0, { pcm: wave(500, 4), rate: 22050, loop: null }), f = file(longer.table), first = restoreWave(longer.table, longer.aw, f, f.waves[0], a, s.aw); expect(first.table).toEqual(s.table); expect(first.aw).toEqual(s.aw);
 });
 
 // ---- The beats and the chords beside a track

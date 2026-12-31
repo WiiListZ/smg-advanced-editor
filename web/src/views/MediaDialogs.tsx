@@ -1,6 +1,5 @@
 // The windows that go with a galaxy's picture, names and music.
 import * as React from "react";
-import { Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,10 +12,11 @@ import { NumberField } from "@/app/number-field";
 import { ed } from "@/app/editor";
 import { Row, useJob } from "@/app/common";
 import { useMedia } from "@/app/media";
-import { clock, decodeAudioFile, player, usePlayer } from "@/app/player";
+import { decodeAudioFile, player } from "@/app/player";
 import { disk } from "../../js/api.js";
 import { buildAST, parseAST } from "../../js/formats/ast.js";
 import { hear, songText } from "@/app/songs";
+import { LEAST, RepeatRows, Transport } from "@/views/audio/Transport";
 import { PICTURE_SIZE, nameMessages, setTexts } from "../../js/core/galaxy-info.js";
 import { addLetters } from "../../js/core/big-letters.js";
 import { trackTitle } from "../../js/core/music.js";
@@ -61,25 +61,9 @@ export function RenameGalaxy({ name, close }: { name: string; close: (v?: any) =
 
 /** "C:/Music/my_song 01.mp3" → "My song 01" */
 const audioTitle = (path: string) => { const s = path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, "").replace(/[_\s]+/g, " ").trim(); return s ? s[0].toUpperCase() + s.slice(1) : "My track"; };
-/** The shape of the sound, with the part that repeats; the two edges can be dragged. */
-export function Wave({ pcm, rate, loop, onLoop, position, onSeek, height = 96 }: { pcm: Int16Array[]; rate: number; loop: [number, number] | null; onLoop?: (l: [number, number]) => void; position?: number; onSeek?: (t: number) => void; height?: number }) {
-  const ref = React.useRef<HTMLCanvasElement>(null), n = pcm[0].length, grab = React.useRef<0 | 1 | null>(null);
-  React.useEffect(() => {
-    const c = ref.current!, w = c.width = c.clientWidth * devicePixelRatio, h = c.height = height * devicePixelRatio, g = c.getContext("2d")!; g.fillStyle = "#4b5563"; const x = pcm[0], step = Math.max(1, Math.floor(n / w));
-    for (let i = 0; i < w; i++) { let lo = 0, hi = 0; for (let k = i * step, e = Math.min(n, k + step), s = Math.max(1, step >> 6); k < e; k += s) { if (x[k] < lo) lo = x[k]; if (x[k] > hi) hi = x[k]; } g.fillRect(i, h / 2 - hi / 32768 * h / 2, 1, Math.max(1, (hi - lo) / 32768 * h / 2)); }
-  }, [pcm, height]);
-  const at = (e: React.PointerEvent) => { const r = ref.current!.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
-  return (
-    <div className="relative select-none overflow-hidden rounded-md border bg-black/20" style={{ height }} onPointerDown={(e) => { const p = at(e), w = ref.current!.clientWidth; e.currentTarget.setPointerCapture(e.pointerId); if (loop && onLoop) for (const i of [0, 1] as const) if (Math.abs(loop[i] / n - p) * w < 7) { grab.current = i; return; } onSeek?.(p * n / rate); }} onPointerMove={(e) => { const i = grab.current; if (i === null || !loop) return; const l: [number, number] = [...loop]; l[i] = Math.round(at(e) * n); if (l[1] - l[0] > rate / 10) onLoop!(l); }} onPointerUp={() => { grab.current = null; }}>
-      <canvas ref={ref} className="absolute inset-0 size-full" />
-      {loop && <div className="pointer-events-none absolute inset-y-0 border-x-2 border-sky-400 bg-sky-400/10" style={{ left: `${loop[0] / n * 100}%`, right: `${(1 - loop[1] / n) * 100}%` }} />}
-      {position !== undefined && <div className="pointer-events-none absolute inset-y-0 w-px bg-foreground" style={{ left: `${position * rate / n * 100}%` }} />}
-    </div>
-  );
-}
 /** New audio for a track of the music, or for one recording of a sound effect (`sound`). pick: the track is not in the game yet, or not changed yet: gives { data, title } back. */
 export function AudioImport({ path, data, track, sound, pick, close }: { path?: string; data?: Uint8Array; track?: string; sound?: { sounds: any; wave: any; title: string }; pick?: { about: string }; close: (v?: any) => void }) {
-  const m = useMedia(), p = usePlayer(), stream = track ? m?.music?.streamOf(track) : null, users = (track && m?.music?.usersOf(track)) || [], [called, setCalled] = React.useState(() => audioTitle(path || "")), title = sound ? sound.title : track ? trackTitle(track) : called.trim() || "My track";
+  const m = useMedia(), stream = track ? m?.music?.streamOf(track) : null, users = (track && m?.music?.usersOf(track)) || [], [called, setCalled] = React.useState(() => audioTitle(path || "")), title = sound ? sound.title : track ? trackTitle(track) : called.trim() || "My track";
   const job = useJob(async () => {
     const d = data || (await disk.read(path!)); if (!d) throw new Error("The file cannot be read"); const a = await decodeAudioFile(d, sound ? sound.wave.rate : 32000);
     if (sound) { if (a.pcm.length > 1) a.pcm = [a.pcm[0].map((v, i) => (v + a.pcm[1][i]) >> 1)]; return { ...a, channels: 1 }; }
@@ -89,8 +73,7 @@ export function AudioImport({ path, data, track, sound, pick, close }: { path?: 
   React.useEffect(() => { if (a) setLoop(a.loop || (sound && !sound.wave.loop ? null : [0, a.pcm[0].length])); }, [a]);
   React.useEffect(() => () => { if (player.id === key) player.stop(); }, []);
   if (job.error) return <><DialogHeader><DialogTitle>New audio</DialogTitle><DialogDescription>{job.error}</DialogDescription></DialogHeader><DialogFooter><Button onClick={() => close()}>Close</Button></DialogFooter></>;
-  const mine = p.id === key, setBoth = (l: [number, number] | null) => { setLoop(l); if (mine) player.setLoop(l); }, louder = () => { const k = gain / 100; return a!.pcm.map((c) => { if (k === 1) return c; const o = new Int16Array(c.length); for (let i = 0; i < c.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(c[i] * k))); return o; }); };
-  const open = () => { if (!mine) player.open(key, "New audio", a!.pcm, a!.rate, loop); };
+  const louder = () => { const k = gain / 100; return a!.pcm.map((c) => { if (k === 1) return c; const o = new Int16Array(c.length); for (let i = 0; i < c.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(c[i] * k))); return o; }); };
   const save = async () => {
     setBusy("Working…"); await new Promise((r) => setTimeout(r, 30)); const scaled = louder();
     try {
@@ -105,15 +88,13 @@ export function AudioImport({ path, data, track, sound, pick, close }: { path?: 
       toast.success(`New audio for ${title}`, { description: `${song ? `${songText(song)}. ` : canFollow && follow ? "No beat was found in it. " : ""}Save to keep it.` }); close(true);
     } catch (e) { setBusy(""); ed.fail("The audio could not be changed", e); }
   };
-  const about = pick ? pick.about : sound ? `The old one lasts ${(sound.wave.samples / sound.wave.rate).toFixed(2)} seconds. Sounds are kept in the console's memory: about the same length is safest.` : users.length > 1 ? `This track plays in ${users.length} galaxies: ${users.slice(0, 4).map((n: string) => ed.galaxyTitle(n)).join(", ")}${users.length > 4 ? "…" : ""}. All of them will play the new audio.` : users.length ? `Only ${ed.galaxyTitle(users[0])} plays this track.` : "No galaxy has this track in its table; the game may still start it by itself.";
+  const least = a ? (sound ? LEAST.sound() : LEAST.music(a.rate)) : 0, about = pick ? pick.about : sound ? `The old one lasts ${(sound.wave.samples / sound.wave.rate).toFixed(2)} seconds. Sounds are kept in the console's memory: about the same length is safest.` : users.length > 1 ? `This track plays in ${users.length} galaxies: ${users.slice(0, 4).map((n: string) => ed.galaxyTitle(n)).join(", ")}${users.length > 4 ? "…" : ""}. All of them will play the new audio.` : users.length ? `Only ${ed.galaxyTitle(users[0])} plays this track.` : "No galaxy has this track in its table; the game may still start it by itself.";
   return <>
     <DialogHeader><DialogTitle>{track || sound ? `New audio for ${title}` : "New track"}</DialogTitle><DialogDescription>{about}</DialogDescription></DialogHeader>
     {!a ? <p className="m-0 py-10 text-center text-xs text-muted-foreground">Reading the audio…</p> : <div className="flex flex-col gap-3">
-      <Wave pcm={a.pcm} rate={a.rate} loop={loop} onLoop={setBoth} position={mine ? p.position : 0} onSeek={(t) => { open(); player.seek(t); }} />
-      <div className="flex items-center gap-2"><Button size="sm" variant="secondary" onClick={() => { if (mine) player.toggle(); else { open(); player.play(); } }}>{mine && p.playing ? <Pause /> : <Play />}{mine && p.playing ? "Pause" : "Listen"}</Button><Button size="sm" variant="outline" disabled={!loop} onClick={() => { open(); player.play(Math.max(0, loop![1] / a.rate - 3)); }}>Hear the join</Button><span className="text-xs tabular-nums text-muted-foreground">{clock(mine ? p.position : 0)} / {clock(a.pcm[0].length / a.rate)}</span></div>
+      <Transport id={key} title="New audio" pcm={a.pcm} rate={a.rate} loop={loop} onLoop={setLoop} least={least} height={96} volume={false} />
       {!track && !sound && <Row label="Name" text="What it is called in the lists of the editor and in the files of the game."><Input value={called} onChange={(e) => setCalled(e.target.value)} aria-label="Name of the track" className="h-8 text-xs" /></Row>}
-      <Row label="Repeats" text={`Audio that repeats goes back to the start of the blue part when it reaches its end.${sound ? "" : " What comes after it is left out."}`}><Checkbox checked={!!loop} onCheckedChange={(x) => setBoth(x === true ? a.loop || [0, a.pcm[0].length] : null)} aria-label="Repeats" /></Row>
-      {loop && <><Row label="Repeat from (seconds)"><NumberField value={loop[0] / a.rate} min={0} max={loop[1] / a.rate - 0.1} step={0.01} onValue={(s) => setBoth([Math.round(s * a.rate), loop[1]])} aria-label="Repeat from" /></Row><Row label="Repeat to (seconds)"><NumberField value={loop[1] / a.rate} min={loop[0] / a.rate + 0.1} max={a.pcm[0].length / a.rate} step={0.01} onValue={(s) => setBoth([loop[0], Math.round(s * a.rate)])} aria-label="Repeat to" /></Row></>}
+      <RepeatRows loop={loop} length={a.pcm[0].length} rate={a.rate} onLoop={setLoop} least={least} first={a.loop} text={`Audio that repeats goes back to the start of the blue part when it reaches its end.${sound ? "" : " What comes after it is left out."}`} />
       {canFollow && <Row label="Beat and chords" text="Listens to the music, so that the notes of Launch Stars, coins and the other musical effects go with it. What is found can be corrected afterwards."><label className="flex cursor-pointer items-center gap-1.5 text-xs"><Checkbox checked={follow} onCheckedChange={(x) => setFollow(x === true)} aria-label="Find the beat and the chords" data-follow />Find them</label></Row>}
       <Row label="Volume" text="Percent of the file's own volume."><NumberField value={gain} min={10} max={300} step={5} onValue={setGain} aria-label="Volume" /></Row>
       {a.channels > 2 && <Row label="Layers" text={`This track has several layers that the game fades in and out${ed.game?.id === "smg1" ? "" : ", for instance with Yoshi's drums"}.`}><SelectBox value={layers} onChange={(e) => setLayers(e.target.value)} className="w-full" aria-label="Layers"><option value="first">Music on the first, the others silent</option><option value="all">The same music on all</option></SelectBox></Row>}

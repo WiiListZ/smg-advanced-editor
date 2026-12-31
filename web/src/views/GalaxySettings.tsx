@@ -6,6 +6,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/di
 import { ed, useEditor } from "@/app/editor";
 import { starTint } from "@/app/stars";
 import { editPicture, MusicMenu, PictureMenu, renameGalaxy, restoreGalaxy, trackNote, useChanges, useGalaxyPicture, useMedia } from "@/app/media";
+import { extraNumber } from "../../js/core/music-starts.js";
 import { inGalaxy } from "../../js/core/galaxy-arpeggios.js";
 import { arpeggioTitle } from "../../js/data/arpeggios.js";
 
@@ -29,7 +30,7 @@ export function GalaxySettings({ close }: { close: () => void }) {
           <MusicMenu name={name} />
           <div className="flex flex-col gap-1.5" data-galaxy-arpeggios><h3 className="m-0 text-xs font-medium">Musical effects</h3><p className="m-0 text-xs leading-relaxed text-muted-foreground">{ed.game.id === "smg2" ? "The notes the stars play over the music. Changed from here, they change only in this galaxy." : "The notes the stars play over the music. They follow its chords, which can be changed for this music."}</p><div className="flex gap-1.5">{["ME_MAGIC_L", "ME_MAGIC"].map((k) => <Button key={k} size="sm" variant="secondary" className="h-7 text-xs" aria-label={`Edit the notes of the ${arpeggioTitle(k)}`} onClick={() => { close(); ed.openArpeggio(k); }}><KeyboardMusic className="text-rose-300" />{arpeggioTitle(k)}…{inGalaxy(ed.game, name, k) && <span className="text-[10px] text-sky-300">its own here</span>}</Button>)}</div></div>
           {m?.music?.canChoose && stars.length > 1 && <div className="flex flex-col gap-1.5 border-t pt-4">{head("Music of each star", "A star can have its own track, for instance under a comet.")}{stars.map((s) => <div key={s.ScenarioNo} className="flex items-center gap-2"><Star className="size-3.5 shrink-0 fill-current" style={{ color: starTint(s.ScenarioNo) }} /><span className="w-40 shrink-0 truncate text-xs" title={ed.starTitle(name, s.ScenarioNo)}>{ed.starTitle(name, s.ScenarioNo)}</span><MusicMenu name={name} star={s.ScenarioNo} className="flex-1" /></div>)}</div>}
-          {extras.length > 0 && <div className="flex flex-col gap-1.5 border-t pt-4">{head("Extra tracks", "Started inside the galaxy by music areas, restart areas and cutscenes, by their number.")}{extras.map((_: any, i: number) => <div key={i} className="flex items-center gap-2"><span className="w-4 shrink-0 text-center text-xs tabular-nums text-muted-foreground">{i}</span><MusicMenu name={name} extra={i} className="flex-1" /></div>)}</div>}
+          {extras.length > 0 && <div className="flex flex-col gap-1.5 border-t pt-4">{head("Extra tracks", `Started inside the galaxy by music areas, restart areas and pipes, by their number.${ed.game.id === "smg2" ? " Number 0 is the music of the galaxy itself." : ""}`)}{extras.map((_: any, i: number) => <div key={i} className="flex items-center gap-2"><span className="w-4 shrink-0 text-center text-xs tabular-nums text-muted-foreground">{extraNumber(ed.game.id, i)}</span><MusicMenu name={name} extra={i} className="flex-1" /></div>)}</div>}
         </section>
       </div>
       {(changes.picture || changes.music) && <Button size="sm" variant="ghost" className="self-start" onClick={() => void restoreGalaxy(name)}><RotateCcw />Original picture and music</Button>}

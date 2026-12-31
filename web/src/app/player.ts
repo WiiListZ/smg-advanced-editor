@@ -12,12 +12,14 @@ class Player {
   open(id: string, title: string, pcm: Int16Array[], rate: number, loop: [number, number] | null) { this.stop(); this.id = id; this.title = title; this.rate = rate; this.loop = loop; this.#pcm = pcm; this.layers = Math.max(1, Math.floor(pcm.length / 2)); this.layer = 0; this.#make(pcm); this.#offset = 0; emit(); }
   openAST(id: string, title: string, data: Uint8Array) { if (!isAST(data)) throw new Error("This is not a music file of the game"); const s = decodeAST(data); this.open(id, title, s.pcm, s.rate, s.loop ? [s.loopStart, s.loopEnd] : null); }
   setLayer(n: number) { const at = this.position, was = this.playing; this.#halt(); this.layer = n; this.#make(this.#pcm.slice(n * 2, n * 2 + 2)); this.#offset = at; if (was) this.play(); emit(); }
-  setLoop(loop: [number, number] | null) { this.loop = loop; const s = this.#source; if (s) { const at = this.position; this.#halt(); this.#offset = at; this.play(); } emit(); }
+  /** While it plays: what is heard goes on, or goes back to the start of the part that repeats when that ends before. */
+  setLoop(loop: [number, number] | null) { const at = this.position; this.loop = loop; if (this.#source) { this.#halt(); this.#offset = loop && at >= loop[1] / this.rate ? loop[0] / this.rate : at; this.play(); } emit(); }
   play(from?: number) {
     if (!this.#buffer) return; this.#halt(); void context!.resume(); if (from !== undefined) this.#offset = from;
-    if (!this.loop && this.#offset >= this.length - 0.05) this.#offset = 0;
+    if (this.#offset >= this.length - Math.min(0.05, this.length / 10)) this.#offset = 0;
     const s = context!.createBufferSource(), g = context!.createGain(); s.buffer = this.#buffer; g.gain.value = this.volume; s.connect(g).connect(context!.destination);
-    if (this.loop && this.loop[1] > this.loop[0]) { s.loop = true; s.loopStart = this.loop[0] / this.rate; s.loopEnd = Math.min(this.length, this.loop[1] / this.rate); }
+    // From a place after the part that repeats it goes on to the end, so that what is there can be heard.
+    if (this.loop && this.loop[1] > this.loop[0] && this.#offset < this.loop[1] / this.rate) { s.loop = true; s.loopStart = this.loop[0] / this.rate; s.loopEnd = Math.min(this.length, this.loop[1] / this.rate); }
     s.onended = () => { if (this.#source === s) { this.playing = false; this.#source = null; this.#offset = 0; emit(); } };
     this.#source = s; this.#gain = g; this.#startedAt = context!.currentTime; s.start(0, Math.min(this.#offset, this.length)); this.playing = true; emit(); this.#tick();
   }
@@ -38,7 +40,8 @@ export const player = new Player();
 /** A short sound over whatever is playing. `after`: seconds to wait. Returns what stops it. */
 export function oneShot(pcm: Int16Array[], rate: number, { volume = 1, after = 0, loop = null as [number, number] | null, ended = undefined as (() => void) | undefined } = {}) { context ??= new AudioContext(); void context.resume(); const speed = Math.max(3000, Math.min(192000, rate)), b = context.createBuffer(Math.min(2, pcm.length), Math.max(1, pcm[0].length), speed); pcm.slice(0, 2).forEach((c, i) => { const f = b.getChannelData(i); for (let k = 0; k < c.length; k++) f[k] = c[k] / 32768; }); const s = context.createBufferSource(), g = context.createGain(); s.buffer = b; g.gain.value = player.volume * volume; s.connect(g).connect(context.destination); if (loop && loop[1] > loop[0]) { s.loop = true; s.loopStart = loop[0] / speed; s.loopEnd = loop[1] / speed; } if (ended) s.onended = ended; s.start(context.currentTime + after); return () => { try { s.stop(); } catch { /* over */ } }; }
 export function usePlayer() { React.useSyncExternalStore((f) => { listeners.add(f); return () => { listeners.delete(f); }; }, () => version); return player; }
-export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** decimals: for the places of a loop, where a second is a long time. */
+export const clock = (s: number, decimals = 0) => { const k = 10 ** decimals, n = Math.floor(s * k + 1e-6), sec = Math.floor(n / k); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}${decimals ? `.${String(n % k).padStart(decimals, "0")}` : ""}`; };
 
 /** Any audio file the system can read, as 16-bit samples at the rate of the game's streams. */
 export async function decodeAudioFile(data: Uint8Array, rate = 32000): Promise<{ pcm: Int16Array[]; rate: number; loop: [number, number] | null }> {

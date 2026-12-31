@@ -5,12 +5,12 @@ export const ENGINE = [
     parts: [
       { title: 'Look at a map', steps: [
         ['Open **Tools** › **World map** and choose a world.', 'Every point is a place where the ship can stop. A line between two points is a way. On a point there can be a galaxy, a star gate, a pipe, a portal or a Hungry Luma.'],
-        ['Drag empty space to slide the map, use the right button to turn it.', '**Seen from above** looks straight down, `F` shows the whole map. **Snap to a grid** moves points in the steps most of the game uses.'],
+        ['Drag empty space or press `W` `A` `S` `D` to slide the map, use the right button to turn it.', '`Q` and `E` go nearer and farther, Shift is faster. **Seen from above** looks straight down, `F` shows the whole map. **Snap to a grid** moves points in the steps most of the game uses.'],
         ['Click something to see its values on the right.', 'The list on the left has everything of this world, by kind.'],
       ] },
       { title: 'Move and add', steps: [
         ['Drag a point.', 'What stands on it goes with it, and the ways follow.'],
-        ['Choose a point and press **New connected point**.', 'Or take the tool **Add points**: each click on empty space adds one, connected to the one chosen.'],
+        ['Choose a point and press **New connected point**.', 'Or take the tool **Add points**, `P`: each click on empty space adds one, connected to the one chosen.'],
         ['Join two points with **Connect**.', 'Click one and then the other. **New point in the middle** splits a way, to make it bend.'],
         ['On a point press **Put here** to add a galaxy, a gate or something else.', 'For a galaxy its miniature is chosen from the models of the map: **Change miniature** takes another one.'],
       ] },

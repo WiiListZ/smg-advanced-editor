@@ -15,7 +15,7 @@ import { Empty, Hint, PanelHead, Row, SectionTitle, useJob } from "@/app/common"
 import { dialogs } from "@/app/dialogs-store";
 import { openGalaxy } from "@/app/windows";
 import { useActivityNote } from "@/app/discord-activity";
-import { MusicMenu, deleteTrack, needMod, newTrack, replaceAudio, restoreAudio, trackNote, useMedia } from "@/app/media";
+import { deleteTrack, needMod, newTrack, placesOf, replaceAudio, restoreAudio, trackNote, useMedia } from "@/app/media";
 import { NumberField } from "@/app/number-field";
 import { clock, player, usePlayer } from "@/app/player";
 import { VirtualRows } from "@/app/virtual-rows";
@@ -24,7 +24,8 @@ import { ObjectList, ObjectSounds, useObjectSounds } from "@/views/audio/ObjectS
 import { dropped, fileName, Recording, saveFile } from "@/views/audio/Recording";
 import { SpeakerDetail, SpeakerList, useSpeaker } from "@/views/audio/Speaker";
 import { EffectList, useSounds, waveName } from "@/views/audio/sounds";
-import { Wave } from "@/views/MediaDialogs";
+import { RepeatRows, Transport } from "@/views/audio/Transport";
+import { WhereItPlays } from "@/views/audio/WhereItPlays";
 import { ownOf } from "../../js/core/galaxy-arpeggios.js";
 import { trackTitle } from "../../js/core/music.js";
 import { decodeAST, setLoop } from "../../js/formats/ast.js";
@@ -36,37 +37,11 @@ import { buildWAV } from "../../js/formats/wav.js";
 // What is chosen stays while other sections are open.
 const memory = { tab: "music", track: null as string | null, effect: null as string | null, object: null as string | null, remote: null as string | null, arpeggio: "ME_MAGIC_L", scope: undefined as string | null | undefined, category: "", q: "" };
 
-function Transport({ id, title, pcm, rate, loop, onLoop, children }: { id: string; title: string; pcm: Int16Array[]; rate: number; loop: [number, number] | null; onLoop?: (l: [number, number] | null) => void; children?: React.ReactNode }) {
-  const p = usePlayer(), mine = p.id === id, open = () => { if (!mine) player.open(id, title, pcm, rate, loop); };
-  React.useEffect(() => { if (player.id === id && JSON.stringify(player.loop) !== JSON.stringify(loop)) player.setLoop(loop); }, [loop?.[0], loop?.[1]]);
-  const shown = mine && p.layers > 1 ? pcm.slice(p.layer * 2, p.layer * 2 + 2) : pcm, layers = Math.floor(pcm.length / 2);
-  return (
-    <div className="flex flex-col gap-3">
-      <Wave pcm={shown} rate={rate} loop={loop} onLoop={onLoop} position={mine ? p.position : 0} height={128} onSeek={(t) => { open(); player.seek(t); }} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" data-play onClick={() => { if (mine) player.toggle(); else { open(); player.play(); } }}>{mine && p.playing ? <Pause /> : <Play />}{mine && p.playing ? "Pause" : "Play"}</Button>
-        <Button size="icon" variant="ghost" className="size-8" aria-label="Stop" title="Stop" disabled={!mine} onClick={() => player.stop()}><Square /></Button>
-        <span className="w-24 text-xs tabular-nums text-muted-foreground">{clock(mine ? p.position : 0)} / {clock(pcm[0].length / rate)}</span>
-        {loop && <Hint title="Hear the join" text="Plays the last three seconds before it goes back, to check that the repeat is smooth."><Button size="sm" variant="outline" onClick={() => { open(); player.play(Math.max(0, loop[1] / rate - 3)); }}>Hear the join</Button></Hint>}
-        {layers > 1 && <Hint wrap title="Layers" text={`This track is made of several recordings that play together. The game turns them up and down${ed.game.id === "smg2" ? ", for instance when Mario rides Yoshi" : " while Mario plays"}.`}><span className="flex items-center gap-1.5 text-xs"><Layers className="size-3.5 text-muted-foreground" />{Array.from({ length: layers }, (_, i) => <Button key={i} size="sm" variant={(mine ? p.layer : 0) === i ? "secondary" : "ghost"} className="h-7 px-2 text-xs" onClick={() => { open(); player.setLayer(i); }}>Layer {i + 1}</Button>)}</span></Hint>}
-        <span className="ml-auto flex w-32 items-center gap-2" title="Volume of the editor"><Volume2 className="size-3.5 shrink-0 text-muted-foreground" /><Slider value={[p.volume]} min={0} max={1} step={0.01} onValueChange={([v]) => player.setVolume(v)} aria-label="Volume of the editor" /></span>
-      </div>
-      {children}
-    </div>
-  );
-}
-function RepeatRows({ loop, length, rate, onLoop }: { loop: [number, number] | null; length: number; rate: number; onLoop: (l: [number, number] | null) => void }) {
-  return <>
-    <Row label="Repeats" text="When it reaches the end of the blue part it goes back to its start. Drag the edges of the blue part, or type the seconds. What comes after it is left out when you save."><Checkbox checked={!!loop} onCheckedChange={(x) => onLoop(x === true ? [0, length] : null)} aria-label="Repeats" /></Row>
-    {loop && <><Row label="Repeat from (seconds)"><NumberField value={loop[0] / rate} min={0} max={loop[1] / rate - 0.05} step={0.01} onValue={(s) => onLoop([Math.round(s * rate), loop[1]])} aria-label="Repeat from" /></Row><Row label="Repeat to (seconds)"><NumberField value={loop[1] / rate} min={loop[0] / rate + 0.05} max={length / rate} step={0.01} onValue={(s) => onLoop([loop[0], Math.round(s * rate)])} aria-label="Repeat to" /></Row></>}
-  </>;
-}
-
 // ---- Music
 const GROUPS: [string, (n: string) => boolean][] = [["Your own", (n) => /^(MBGM|STM)_OWN_/.test(n)], ["Galaxies", (n) => /GALAXY|SLIDER|GLIDER|TOMB/.test(n) && !/INTER|COMPLETE/.test(n)], ["Bosses", (n) => /BOSS|KOOPA/.test(n)], ["Maps and home", (n) => /WORLDMAP|SHIP|ASTRO|LIBRARY|TITLE|FILE_SELECT/.test(n)], ["Story", (n) => /PROLO|EPILOGUE|ENDING|STAFF|_EV_/.test(n)], ["Events and short tunes", () => true]];
 function TrackList({ now, onPick }: { now: string | null; onPick: (id: string) => void }) {
-  const m = useMedia(), [q, setQ] = React.useState(""), all = React.useMemo(() => (m?.music?.list() || []).map((t: any) => { const used = m!.music.usersOf(t.id).length > 0, note = trackNote(m, t.id); return { ...t, title: used ? note : trackTitle(t.id), note: used ? trackTitle(t.id) : note }; }), [m, ed.game.history.version]);
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean), found = all.filter((t: any) => words.every((w) => `${t.title} ${t.note} ${t.id} ${t.stream?.file || ""}`.toLowerCase().includes(w)));
+  const m = useMedia(), [q, setQ] = React.useState(""), all = React.useMemo(() => (m?.music?.list() || []).map((t: any) => { const used = placesOf(m, t.id).length > 0, note = trackNote(m, t.id); return { ...t, title: used ? note : trackTitle(t.id), note: used ? trackTitle(t.id) : note, all: used ? trackNote(m, t.id, true) : "" }; }), [m, ed.game.history.version]);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean), found = all.filter((t: any) => words.every((w) => `${t.title} ${t.note} ${t.all} ${t.id} ${t.stream?.file || ""}`.toLowerCase().includes(w)));
   const rows = React.useMemo(() => { const out: any[] = [], left = new Set(found); for (const [name, test] of GROUPS) { const mine = [...left].filter((t: any) => test(t.id)); if (!mine.length) continue; mine.forEach((t) => left.delete(t)); out.push({ head: name, count: mine.length }, ...mine); } return out; }, [all, q]);
   return (
     <div className="flex h-full flex-col">
@@ -82,12 +57,12 @@ function TrackList({ now, onPick }: { now: string | null; onPick: (id: string) =
 function SongBlock({ id, music, replaced }: { id: string; music: any; replaced: boolean }) {
   const version = ed.game.history.version, song = React.useMemo(() => music.beside.read(id), [id, music, version]), own = music.beside.isOwn(id), [busy, setBusy] = React.useState(false); if (!music.beside.can(id)) return null;
   return <div className="mt-5" data-song={own ? "own" : song ? "disc" : "none"}><SectionTitle>Beat and chords</SectionTitle>
-    <p className="m-0 text-xs leading-relaxed text-muted-foreground">{!song ? "None: over this track the notes of Launch Stars and the other musical effects are ordinary sounds." : replaced && !own ? `${songText(song)}. They are those of the music of the disc, not of your audio.` : `${songText(song)}. Musical effects, like the notes of a Launch Star, follow them.`}</p>
+    <p className="m-0 text-xs leading-relaxed text-muted-foreground">{!song ? "None: over this track the notes of Launch Stars and the other musical effects are ordinary sounds." : replaced && !own ? `${songText(song)}. They were made for the game's own audio: if you put in another song, find them again.` : `${songText(song)}. Musical effects, like the notes of a Launch Star, follow them.`}</p>
     <div className="mt-2 flex gap-1.5">{song && <Button size="sm" variant="secondary" data-edit-song onClick={() => editSong(id)}><AudioLines />Edit…</Button>}{(!song || replaced || own) && <Button size="sm" variant={song ? "ghost" : "secondary"} disabled={busy} data-find-song onClick={() => { setBusy(true); void findSong(id).catch(failed).then(() => setBusy(false)); }}><Ear />{busy ? "Listening to the music…" : song ? "Find them again" : "Find them"}</Button>}</div>
   </div>;
 }
 function TrackDetail({ id }: { id: string }) {
-  const m = useMedia()!, music = m.music, stream = music.streamOf(id), version = ed.game.history.version, users: string[] = music.usersOf(id), key = `track:${stream?.name || id}`, p = usePlayer();
+  const m = useMedia()!, music = m.music, stream = music.streamOf(id), version = ed.game.history.version, key = `track:${stream?.name || id}`;
   const job = useJob(async () => { const f = await music.file(id); if (!f) return null; const s = decodeAST(f.data); return { ...s, file: f }; }, [id, stream?.path]), a = job.value;
   // The samples are read again only when the audio itself changed, not its loop.
   const [live, setLive] = React.useState<any>(null); React.useEffect(() => { if (!a) { setLive(null); return; } const s = a.file.data === a.data ? a : decodeAST(a.file.data); if (live && live.pcm[0].length !== s.pcm[0].length && player.id === key) player.stop(); setLive({ ...s, file: a.file }); }, [a, version]);
@@ -106,12 +81,11 @@ function TrackDetail({ id }: { id: string }) {
         {music.isOwn(id) ? <Button size="sm" variant="ghost" className="h-7 text-xs" data-delete-track onClick={() => void deleteTrack(id)}><Trash2 />Delete…</Button> : <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!replaced} onClick={() => void restoreAudio(id)}><RotateCcw />Original</Button>}
       </PanelHead>
       <div className="min-h-0 flex-1 overflow-y-auto p-4"><div className="mx-auto flex max-w-4xl flex-col gap-6">
-        {!stream?.path ? <Empty icon={Music2} title="Played note by note" text="This track has no audio file: the game plays it with its own instruments, so it can be chosen for a galaxy but not replaced with a file." /> : job.error ? <p className="text-xs text-red-400">{job.error}</p> : !s ? <p className="py-16 text-center text-xs text-muted-foreground">Reading the audio…</p> : <>
+        {!stream?.path ? <><Empty icon={Music2} title="Played note by note" text="This track has no audio file: the game plays it with its own instruments, so it can be chosen for a galaxy but not replaced with a file." /><div className="mx-auto w-full max-w-lg"><WhereItPlays id={id} own={music.isOwn(id)} /></div></> : job.error ? <p className="text-xs text-red-400">{job.error}</p> : !s ? <p className="py-16 text-center text-xs text-muted-foreground">Reading the audio…</p> : <>
           <Transport id={key} title={trackTitle(id)} pcm={s.pcm} rate={s.rate} loop={loop} onLoop={edit} />
           <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
             <div><SectionTitle>Playback</SectionTitle><RepeatRows loop={loop} length={s.pcm[0].length} rate={s.rate} onLoop={edit} /><Row label="Volume in the game" text="How loud the game plays this track, from 0 to 127. Most tracks are between 70 and 110."><NumberField integer value={music.volumeOf(id)} min={0} max={127} step={1} onValue={volume} aria-label="Volume in the game" /></Row><Row label="File"><span className="text-xs">{s.rate} Hz, {s.channels} channels, {(s.file.data.length / 1048576).toFixed(1)} MB</span></Row><SongBlock id={id} music={music} replaced={replaced} /></div>
-            <div><SectionTitle action={ed.game.id === "smg2" ? <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => ed.openTable("AudioRes/Info/StageBgmInfo.arc", "ScenarioBgmInfo.bcsv")}><Table2 />Table</Button> : undefined}>Where it plays</SectionTitle>
-              {users.length ? <div className="flex flex-col gap-1.5">{users.slice(0, 12).map((n) => <div key={n} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-2"><button type="button" onClick={() => void openGalaxy(n)} className="cursor-pointer truncate text-left text-xs hover:underline" title="Open it">{ed.galaxyTitle(n)}</button><MusicMenu name={n} /></div>)}{users.length > 12 && <p className="m-0 text-xs text-muted-foreground">and {users.length - 12} more</p>}</div> : <p className="m-0 text-xs leading-relaxed text-muted-foreground">{music.isOwn(id) ? "No galaxy plays it yet. Choose it in the settings of a galaxy, under Music." : "No galaxy has it in its table. The game may start it by itself, for instance in a cutscene or when something happens."}</p>}</div>
+            <WhereItPlays id={id} own={music.isOwn(id)} />
           </div></>}
       </div></div>
     </div>
@@ -148,7 +122,7 @@ export function AudioView() {
   useActivityNote(p.playing && p.title ? `Listening to ${p.title}` : null);
   const list: any[] = m?.music?.list() || [], now = track && list.some((t) => t.id === track) ? track : (list.find((t) => t.stream?.path && m!.music.usersOf(t.id).length) || list.find((t) => t.stream?.path))?.id || null, s = sfx.value as any, chosen = effect && s && (effect.startsWith("@") || s.effects.some((e: any) => e.name === effect)) ? effect : s?.effects.find((e: any) => e.waves.length)?.name;
   React.useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.code !== "Space" || tab === "objects" || (e.target as HTMLElement).closest("input,textarea,button,[role=slider],[role=dialog]")) return; e.preventDefault(); (document.querySelector(tab === "music" ? "[data-play]" : "[data-listen]") as HTMLElement)?.click(); };
+    const key = (e: KeyboardEvent) => { if (e.code !== "Space" || tab === "objects" || dialogs.stack.some((d) => !d.closing) || (e.target as HTMLElement).closest("input,textarea,button,[role=slider],[role=dialog]")) return; e.preventDefault(); (document.querySelector(tab === "music" ? "[data-play]" : "[data-listen]") as HTMLElement)?.click(); };
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
   }, [tab]);
   React.useEffect(() => () => player.stop(), []); const thing = object || "Kuribo", near = remote && (spk.value as any)?.table.some((r: any) => r.name === remote) ? remote : (spk.value as any)?.table[0]?.name || null;

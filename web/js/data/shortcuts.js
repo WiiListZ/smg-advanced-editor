@@ -98,6 +98,16 @@ export const SHORTCUT_GROUPS = [
     { keys: 'W A S D / arrows', action: 'Walk Mario, after Walk Mario is pressed; Shift is faster' },
     { keys: 'K', action: 'Bring the camera to the 3D view, when seen from outside' },
   ] },
+  { title: 'World map', game: 'smg2', items: [
+    { keys: 'W A S D / arrows', action: 'Slide over the map; Shift is faster' },
+    { keys: 'Q / E', action: 'Nearer and farther' },
+    { keys: 'Drag empty space', action: 'Slide the map; the right button turns it' },
+    { keys: 'V / P / C', action: 'Move, add points, connect' },
+    { keys: 'T', action: 'Seen from above' },
+    { keys: 'F', action: 'Whole map in view' },
+    { keys: 'Delete', action: 'Delete what is selected' },
+    { keys: 'Esc', action: 'Leave the tool, then clear the selection' },
+  ] },
   { title: 'Cutscenes', items: [
     { keys: 'Space', action: 'Play and stop' },
     { keys: 'Left / Right', action: 'One frame; with Shift ten' },
@@ -117,6 +127,11 @@ export const SHORTCUT_GROUPS = [
     { keys: 'Ctrl+wheel / + / - / 0', action: 'Zoom the timeline in, out, or fit' },
     { keys: 'Delete / Backspace', action: 'Delete what is selected' },
     { keys: 'Esc', action: 'Stop, then clear selection' },
+  ] },
+  { title: 'Music and sounds', items: [
+    { keys: 'Space', action: 'Play and pause' },
+    { keys: 'I / O', action: 'Repeat from here, repeat to here' },
+    { keys: 'Click on the wave', action: 'Go there; the edges of the blue part can be dragged' },
   ] },
   { title: 'Beat and chords of a track', items: [
     { keys: 'Space', action: 'Listen and stop' },

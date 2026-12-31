@@ -24,7 +24,7 @@ export function parseSounds(data) {
       const a = b + r.u32(info + 8 + i * 4), scene = b + r.u32(scenes + 12 + i * 4), ids = b + r.u32(scene + 12), file = { name: r.text(a), group, waves: [] };
       for (let k = 0; k < r.u32(a + 0x70); k++) {
         const at = b + r.u32(a + 0x74 + k * 4), id = r.u16(b + r.u32(ids + 8 + k * 4) + 2);
-        const w = { id, group, file, index: k, at, format: r.u8(at + 1), key: r.u8(at + 2), rate: r.f32(at + 4), offset: r.u32(at + 8), size: r.u32(at + 12), loop: r.u32(at + 16) !== 0, loopStart: r.u32(at + 20), loopEnd: r.u32(at + 24), samples: r.u32(at + 28), names: [] };
+        const w = { id, group, file, index: k, at, format: r.u8(at + 1), key: r.u8(at + 2), rate: r.f32(at + 4), offset: r.u32(at + 8), size: r.u32(at + 12), loop: r.u32(at + 16) !== 0, loopStart: r.u32(at + 20), loopEnd: r.u32(at + 24), samples: r.u32(at + 28), marks: [r.s16(at + 32), r.s16(at + 34)], names: [] };
         file.waves.push(w); if (!byId.has(id)) byId.set(id, w);
       }
       files.push(file);
@@ -88,13 +88,27 @@ export function decodeWave(aw, w) {
 }
 /** A new recording in place of one: returns the new { table, aw }. Recordings after it move; the table follows. */
 export function replaceWave(table, aw, file, w, { pcm, rate, loop }) {
-  const d = openTable(table).slice(), v = new DataView(d.buffer), start = loop ? loop[0] - (loop[0] % 16) : 0, data = new Uint8Array(Math.ceil(pcm.length / 16) * 9), state = [0, 0], marks = [0, 0];
-  if (loop && start) { encodeADPCM(pcm, 0, start, state, data, 0); marks[0] = state[0]; marks[1] = state[1]; } encodeADPCM(pcm, start, pcm.length - start, state, data, (start / 16) * 9);
-  const old = w.size, gap = (n) => (n + 31) & ~31, room = Math.min(...file.waves.map((x) => x.offset).filter((o) => o > w.offset), aw.length) - w.offset, size = gap(data.length), out = new Uint8Array(aw.length - room + size);
+  const block = loop ? loop[0] - (loop[0] % 16) : 0, data = new Uint8Array(Math.ceil(pcm.length / 16) * 9), state = [0, 0], marks = [0, 0];
+  if (block) { encodeADPCM(pcm, 0, block, state, data, 0); marks[0] = state[0]; marks[1] = state[1]; } encodeADPCM(pcm, block, pcm.length - block, state, data, (block / 16) * 9);
+  return placeWave(table, aw, file, w, data, { format: 0, rate, loop, samples: pcm.length, marks });
+}
+/** The recording as it was, bit by bit. old: what parseSounds says of it in the first table; oldAw: the first file. */
+export const restoreWave = (table, aw, file, w, old, oldAw) => placeWave(table, aw, file, w, oldAw.slice(old.offset, old.offset + old.size), { format: old.format, rate: old.rate, loop: old.loop ? [old.loopStart, old.loopEnd] : null, samples: old.samples, marks: old.marks });
+/** Another part of a recording that repeats, or none: the recording itself stays as it is. pcm: its samples. Returns the new table. */
+export function setWaveLoop(table, file, w, loop, pcm) {
+  const d = openTable(table).slice(), v = new DataView(d.buffer);
+  for (const x of file.waves) if (x.offset === w.offset && x.size === w.size && x.loop === w.loop && x.loopStart === w.loopStart && x.loopEnd === w.loopEnd) writeLoop(v, x.at, loop, x.samples, loop ? before(pcm, loop[0]) : x.marks);
+  return d;
+}
+// Packed samples come in blocks of 16, each one counted from the two samples before it: the table keeps those before the block where the repeat begins.
+const before = (pcm, start) => { const block = start - (start % 16); return [pcm[block - 1] || 0, pcm[block - 2] || 0]; };
+function writeLoop(v, at, loop, samples, marks) { v.setUint32(at + 16, loop ? 0xffffffff : 0); v.setUint32(at + 20, loop ? loop[0] : 0); v.setUint32(at + 24, loop ? loop[1] : samples); v.setInt16(at + 32, marks[0]); v.setInt16(at + 34, marks[1]); }
+function placeWave(table, aw, file, w, data, { format, rate, loop, samples, marks }) {
+  const d = openTable(table).slice(), v = new DataView(d.buffer), old = w.size, gap = (n) => (n + 31) & ~31, room = Math.min(...file.waves.map((x) => x.offset).filter((o) => o > w.offset), aw.length) - w.offset, size = gap(data.length), out = new Uint8Array(aw.length - room + size);
   out.set(aw.subarray(0, w.offset)); out.set(data, w.offset); out.set(aw.subarray(w.offset + room), w.offset + size);
   for (const x of file.waves) {
     if (x.offset > w.offset) { v.setUint32(x.at + 8, x.offset + size - room); continue; } if (x.offset !== w.offset || x.size !== old) continue;
-    d[x.at + 1] = 0; v.setFloat32(x.at + 4, rate); v.setUint32(x.at + 12, data.length); v.setUint32(x.at + 16, loop ? 0xffffffff : 0); v.setUint32(x.at + 20, start); v.setUint32(x.at + 24, loop ? loop[1] : 0); v.setUint32(x.at + 28, pcm.length); v.setInt16(x.at + 32, marks[0]); v.setInt16(x.at + 34, marks[1]);
+    d[x.at + 1] = format; v.setFloat32(x.at + 4, rate); v.setUint32(x.at + 12, data.length); v.setUint32(x.at + 28, samples); writeLoop(v, x.at, loop, samples, marks);
   }
   return { table: d, aw: out };
 }

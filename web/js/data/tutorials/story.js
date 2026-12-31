@@ -168,7 +168,7 @@ export const STORY = [
       ['Under **Names** press **Rename…** for the galaxy and for each star.', 'One name for each language; **Same text in all of them** saves time.'],
       ['Under **Music** choose the track of the galaxy.', 'Any track of the game, the one of another galaxy, or **Your own track, only here…**, which leaves those of the game alone.'],
       ['**Music of each star** gives a star its own.', 'For a race, or a comet.'],
-      ['**Extra tracks** are the songs started inside the level by music areas.', 'The area names them by their number.'],
+      ['**Extra tracks** are the songs started inside the level by music areas, restart areas and pipes.', 'They name a track by its number, the one written beside it here.{2| Number 0 is the music of the galaxy.}'],
     ] }],
     next: ['galaxy-picture', 'music', 'stars'],
   },
@@ -194,12 +194,13 @@ export const STORY = [
     id: 'music', group: 'Story and sound', title: 'Your own music', summary: 'Put a song in, choose what repeats, and check the join.', go: ['Open Audio', 'audio'],
     parts: [
       { title: 'Replace a track', steps: [
-        ['Open **Tools** › **Audio** and find the track.', 'By its name or by the galaxy where it plays. Press Play to listen.'],
+        ['Open **Tools** › **Audio** and find the track.', 'By its name or by the galaxy where it plays. Press Play to listen. **Where it plays** lists each galaxy, star or extra track that uses it, and changes the music of that one place.'],
         ['Press **Replace…** and choose a song: MP3, OGG, WAV or another common kind.', 'The window says which galaxies play this track: all of them will play yours.'],
         ['For one galaxy only, choose for it a track nobody else needs, then replace that one.', 'In **Galaxy settings** the track of a galaxy can be any of the game.'],
       ] },
       { title: 'The repeat', steps: [
-        ['Drag the edges of the blue part: that is what repeats.', 'What stands before it is an opening and is heard once.'],
+        ['Play the track and press **Repeat from here** where the repeat begins, **Repeat to here** where it ends.', 'Or the keys `I` and `O`, also while it plays. What stands before the blue part is an opening and is heard once.'],
+        ['Drag the edges of the blue part to correct it.', 'It is the same part, in the drawing of the sound.'],
         ['Press **Hear the join**.', 'It plays the last three seconds and goes back. Move the edges until you hear nothing strange.'],
         ['For exact places type the seconds.', 'Whole bars make the best joins.'],
       ] },
@@ -225,14 +226,15 @@ export const STORY = [
     id: 'sounds', group: 'Story and sound', title: 'Sound effects', summary: 'Find a sound, listen to it, replace it, and use it somewhere else.', go: ['Open Audio', 'audio'],
     parts: [{ steps: [
       ['Open **Tools** › **Audio** and choose **Sounds**.', 'Thousands of short recordings, by kind.'],
-      ['Write what you look for: "jump", "coin", "door".', 'Click one and press Listen. **Also heard in** lists the other effects with the same recording.'],
+      ['Write what you look for: "jump", "coin", "door".', 'Click one: each of its recordings has a **Play** button. **Also heard in** lists the other effects with the same recording.'],
       ['Press **Replace…** to use one of yours.', 'About the same length is safest: these are kept in the memory of the console.'],
-      ['Set how loud the game plays it with **Volume in the game**.', 'It counts wherever the sound is used.'],
+      ['Open a recording to set what repeats: **Repeats**, then **Repeat from here** and **Repeat to here**.', 'A sound that repeats goes on until the game stops it: an engine, a flame, a held note. Without it the recording is heard once.'],
+      ['Set how loud the game plays it with **Volume**.', 'It counts wherever the sound is used.'],
       ['Press **Use it** to copy the name of the sound.', 'Paste it in a text (**Play a sound**), in a cutscene{2|, in a sound object or in a script}{1| or in a sound object}.'],
       ['**Original sound** brings the old one back.', ''],
     ] }, { title: 'The speaker of the Wii Remote', steps: [
       ['Choose **Wii Remote** in **Audio**.', 'These are the sounds of the small speaker in the hand of the player.'],
-      ['Replace one, or change its volume.', 'The speaker plays 6000 samples a second: low notes and long sounds are lost. The editor converts your file, and you hear it as the speaker plays it.'],
+      ['Press **Play** to hear one, replace it, or change its volume.', 'The speaker plays 6000 samples a second: low notes and long sounds are lost. The editor converts your file, and you hear it as the speaker plays it.'],
     ] }],
     next: ['object-sounds', 'arpeggios', 'music'],
   },

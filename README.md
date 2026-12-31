@@ -311,8 +311,8 @@ The time line shows the same scene in seconds, with sounds and fades. A list say
 
 | Tab of **Audio** | What it is for |
 | --- | --- |
-| **Music** | Listen to a track, replace it, set what repeats and how loud it is. In Galaxy 2 also add tracks and choose which one each galaxy and each star plays |
-| **Sounds** | Every sound effect, with its recording and its volume |
+| **Music** | Listen to a track, replace it, set what repeats and how loud it is, and see every galaxy, star and area where it plays. In Galaxy 2 also add tracks and choose which one each galaxy and each star plays |
+| **Sounds** | Every sound effect: listen to its recordings, replace them, set what repeats and how loud it is |
 | **Objects** | Which sound an object makes, and when, on the timeline of its animations |
 | **Musical effects** | The notes that Launch Stars, flip panels and coins play over the music |
 | **Wii Remote** | The sounds of its small speaker |
@@ -393,7 +393,7 @@ Without Galaxy Level Engine, Galaxy 2 holds 65 galaxies and comes with 62. A gal
 
 ![Making a galaxy](docs/images/new-galaxy.png)
 
-**World map** edits the maps the ship travels on: points, ways, galaxies, star gates, pipes and portals, when a way opens, and the names of the worlds.
+**World map** edits the maps the ship travels on: points, ways, galaxies, star gates, pipes and portals, when a way opens, and the names of the worlds. **W A S D** slides the map, **Q** and **E** go nearer and farther.
 
 ![The map of a world](docs/images/worldmap.png)
 
@@ -475,6 +475,7 @@ The other regions, and a real console, were not tried.
 - **Added languages**: the consoles have no setting for them, so **F5** and the option *Language* of an exported mod turn them on. The HOME menu stays in the language of the console.
 - **Galaxy 1 music**: which track plays where is written in the game's program. The audio can be replaced, the choice cannot.
 - **Musical effects** need a music with chords. The world maps and some other tracks have none until you let the editor find them. What it finds is a guess: on 124 tracks of the two games the tempo was right in about four out of five, and so were three quarters of the notes of the chords.
+- **What repeats in a recording** of **Sounds** is written the way the game writes its own, and was heard in the editor only, not in the game yet.
 - **Sounds of objects**: some recordings are in memory only in certain galaxies, and the editor says which. Galaxy 1 has only the sounds that go with animations.
 
 ## For developers

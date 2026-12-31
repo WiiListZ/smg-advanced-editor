@@ -1,7 +1,7 @@
 // The sound effects of the open game: which recordings each one plays, and replacing them. Two files
 // change together: the recordings (AudioRes/Waves/*.aw) and the table that says where each one is.
 import { yaz0Compress } from '../formats/yaz0.js';
-import { decodeWave, openTable, parseSounds, replaceWave } from '../formats/sounds.js';
+import { decodeWave, openTable, parseSounds, replaceWave, restoreWave, setWaveLoop } from '../formats/sounds.js';
 
 const TABLE = 'AudioRes/SMR.szs', parsed = new WeakMap();
 const STEPS = 0x44, SHALLOW = 10; // the bank of the footsteps, and the surface whose steps are splashes
@@ -50,12 +50,20 @@ export class Sounds {
   length(name) { const e = this.effect(name); return e?.plays.length ? Math.max(...e.plays.map((p) => (p.wave.loop ? 0 : p.wave.samples / (p.wave.rate * p.speed)))) : 0; }
   /** Has this recording changed since the disc? */
   async changed(w) {
-    if (!this.game.modFiles.has(this.path(w).toLowerCase()) && !this.game.docs.get(this.path(w).toLowerCase())?.dirty) return false;
-    const old = await this.original(w), now = await this.sound(w); return old.pcm[0].length !== now.pcm[0].length || old.pcm[0].some((v, i) => v !== now.pcm[0][i]);
+    const touched = (path) => this.game.modFiles.has(path.toLowerCase()) || !!this.game.docs.get(path.toLowerCase())?.dirty, audio = touched(this.path(w)); if (!audio && !touched(TABLE)) return false;
+    const o = await this.#first(w), n = this.same(w); if (['samples', 'rate', 'loop'].some((k) => o[k] !== n[k]) || (o.loop && (o.loopStart !== n.loopStart || o.loopEnd !== n.loopEnd))) return true;
+    if (!audio) return false; const old = await this.original(w), now = await this.sound(w); return old.pcm[0].some((v, i) => v !== now.pcm[0][i]);
   }
-  async original(w) { const table = await this.game.readOriginal(TABLE), aw = await this.game.readOriginal(this.path(w)); if (!table || !aw) throw new Error('The game folder is needed for the original sound'); if (!parsed.has(table)) parsed.set(table, parseSounds(table)); const o = parsed.get(table).files.find((f) => f.name === w.file.name)?.waves[w.index]; if (!o) throw new Error('The original sound was not found'); return decodeWave(aw, o); }
+  /** What the first table says of a recording. That table never changes, so it is read once. */
+  async #first(w) { this.first ??= this.game.readOriginal(TABLE).then((d) => (d ? parseSounds(d) : null)); const t = await this.first; if (!t) { this.first = null; throw new Error('The game folder is needed for the original sound'); } const o = t.files.find((f) => f.name === w.file.name)?.waves[w.index]; if (!o) throw new Error('The original sound was not found'); return o; }
+  async #firstFile(w) { const aw = await this.game.readOriginal(this.path(w)); if (!aw) throw new Error('The game folder is needed for the original sound'); return aw; }
+  async original(w) { return decodeWave(await this.#firstFile(w), await this.#first(w)); }
+  /** Puts the recording of the disc back, with its loop. */
+  async restore(label, w) { const o = await this.#first(w), old = await this.#firstFile(w), aw = await this.game.loose(this.path(w)), now = this.same(w); this.#write(label, aw, restoreWave(openTable(this.doc.data), aw.data, now.file, now, o, old)); }
+  /** Which part of a recording repeats: [from, to] in samples, or null. */
+  async setLoop(label, w, loop) { const { pcm } = await this.sound(w), now = this.same(w), out = setWaveLoop(this.doc.data, now.file, now, loop, pcm[0]); this.game.edit(label, [this.doc], () => { this.doc.data = yaz0Compress(out); }, `loop:${w.file.name}/${w.index}`); }
   async replace(label, w, { pcm, rate, loop }) {
-    const aw = await this.game.loose(this.path(w)), now = this.same(w), out = replaceWave(openTable(this.doc.data), aw.data, now.file, now, { pcm: pcm[0], rate, loop });
-    this.game.edit(label, [this.doc, aw], () => { this.doc.data = yaz0Compress(out.table); aw.data = out.aw; });
+    const aw = await this.game.loose(this.path(w)), now = this.same(w), out = replaceWave(openTable(this.doc.data), aw.data, now.file, now, { pcm: pcm[0], rate, loop }); this.#write(label, aw, out);
   }
+  #write(label, aw, out) { this.game.edit(label, [this.doc, aw], () => { this.doc.data = yaz0Compress(out.table); aw.data = out.aw; }); }
 }

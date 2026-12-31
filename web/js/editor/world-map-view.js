@@ -1,5 +1,6 @@
 // The 3D view of a world map, drawn with the game's own miniatures: points, ways, galaxies and what
-// stands on the points. Points are dragged on the map's plane; names float over their galaxies.
+// stands on the points. Points are dragged on the map's plane; names float over their galaxies. The keys that fly
+// in the 3D view of a galaxy slide this one over the map: W A S D or the arrows, Q and E nearer and farther.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -8,6 +9,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { PARTS, modelOfPart } from '../core/world-map.js';
 
 const SHADOW = -700, GAME = new THREE.Vector3(0, 34000, 27000), ABOVE = new THREE.Vector3(0, 45000, 1), COLORS = { chosen: 0x38a8ff, hover: 0xffffff, hidden: 0x9aa4b2, pipe: 0x46d07a, luma: 0xff8ac8 };
+const KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyQ: [0, 0, -1], KeyE: [0, 0, 1] };
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), place = (p, y = 0) => v3(p.PointPosX, p.PointPosY + y, p.PointPosZ);
 
 export class WorldMapView extends EventTarget {
@@ -20,6 +22,7 @@ export class WorldMapView extends EventTarget {
     this.camera = new THREE.PerspectiveCamera(26, 1, 100, 2e6); this.camera.position.copy(GAME);
     const C = this.controls = new OrbitControls(this.camera, c); C.enableDamping = true; C.dampingFactor = 0.15; C.zoomSpeed = 1.4; C.screenSpacePanning = false; C.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE }; C.maxPolarAngle = Math.PI * 0.49; C.minDistance = 4000; C.maxDistance = 400000; C.addEventListener('change', () => { this.dirty = true; });
     c.addEventListener('pointerdown', (e) => this.#down(e)); c.addEventListener('pointermove', (e) => this.#move(e)); c.addEventListener('pointerup', (e) => this.#up(e)); c.addEventListener('pointercancel', () => this.#drop()); c.addEventListener('pointerleave', () => { if (!this.held) this.#hovered(null); }); c.addEventListener('dblclick', (e) => { const hit = this.pick(e); if (hit) this.emit('open', hit); }); c.addEventListener('contextmenu', (e) => { e.preventDefault(); if (this.turned) return; const hit = this.pick(e); this.emit('menu', { hit, at: this.ground(e), x: e.clientX, y: e.clientY }); });
+    this.keys = new Set(); this.fast = false; this.speed = [0, 0, 0]; this.stop = new AbortController(); const o = { signal: this.stop.signal }; window.addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.key === 'Shift') this.fast = false; if (['Control', 'Meta', 'Alt'].includes(e.key)) this.release(); }, o); window.addEventListener('blur', () => this.release(), o); document.addEventListener('visibilitychange', () => this.release(), o);
     this.observer = new ResizeObserver(() => this.resize()); this.observer.observe(container); this.resize();
     const loop = (now) => { if (this.dead) return; this.raf = requestAnimationFrame(loop); this.#frame(now); }; this.raf = requestAnimationFrame(loop);
   }
@@ -85,6 +88,17 @@ export class WorldMapView extends EventTarget {
   setAbove(on) { this.above = on; const d = this.camera.position.distanceTo(this.controls.target); this.camera.position.copy(this.controls.target).addScaledVector((on ? ABOVE : GAME).clone().normalize(), d); this.controls.update(); this.dirty = true; }
   lookAt(p) { const d = place(p).sub(this.controls.target); this.controls.target.add(d); this.camera.position.add(d); this.dirty = true; }
 
+  /** Takes a key that moves the view. */
+  press(e) { if (e.key === 'Shift') this.fast = true; if (!KEYS[e.code] || e.ctrlKey || e.metaKey || e.altKey) return false; this.keys.add(e.code); this.fast = e.shiftKey; return true; }
+  release() { this.keys.clear(); this.fast = false; }
+  // As fast as what is shown is wide, so that it feels the same from near and from far.
+  #slide(dt) {
+    const want = [0, 0, 0], s = this.speed, C = this.controls; for (const k of this.keys) KEYS[k].forEach((v, i) => { want[i] += v; }); for (let i = 0; i < 3; i++) { s[i] += (Math.sign(want[i]) * (this.fast ? 3 : 1) - s[i]) * Math.min(1, dt * 12); if (!want[i] && Math.abs(s[i]) < 0.01) s[i] = 0; } if (!s.some(Boolean)) return;
+    const from = v3().subVectors(this.camera.position, C.target), d = from.length(), ahead = v3(-from.x, 0, -from.z); if (ahead.length() < d * 1e-7) ahead.set(0, 0, -1); ahead.normalize();
+    const by = ahead.clone().multiplyScalar(s[1]).add(v3(-ahead.z, 0, ahead.x).multiplyScalar(s[0])).multiplyScalar(d * 0.4 * dt), far = Math.min(C.maxDistance, Math.max(C.minDistance, d * Math.exp(s[2] * dt)));
+    C.target.add(by); this.camera.position.copy(C.target).add(from.multiplyScalar(far / d)); this.dirty = true;
+  }
+
   // ---- Pointer
   #ray(e) { const r = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), this.camera); return ray.ray; }
   /** Where the pointer is on the map's plane. */
@@ -125,13 +139,13 @@ export class WorldMapView extends EventTarget {
 
   // ---- Drawing
   #frame(now) {
-    const dt = Math.min(0.1, (now - this.last) / 1000 || 0); this.last = now; if (this.paused || !this.container.clientWidth || document.hidden) return; this.controls.update();
+    const dt = Math.min(0.1, (now - this.last) / 1000 || 0); this.last = now; if (this.paused || !this.container.clientWidth || document.hidden) return; this.#slide(dt); this.controls.update();
     if (this.playing) { this.time += dt * 60; for (const { asset } of this.assets.values()) if (asset?.animated && !/^MiniRoute/.test(asset.name)) { asset.update(this.time); this.dirty = true; } } if (!this.dirty) return; this.dirty = false;
     const r = this.renderer; r.clear(); if (this.showSky && this.skyScene.children.length) { r.render(this.skyScene, this.camera); r.clearDepth(); } r.render(this.scene, this.camera);
     for (const { el, at } of this.tags) { const s = this.#screen(at); el.style.display = s ? '' : 'none'; if (s) el.style.transform = `translate(-50%, -100%) translate(${s[0].toFixed(1)}px, ${s[1].toFixed(1)}px)`; }
   }
   picture() { this.dirty = true; this.#frame(performance.now()); const c = document.createElement('canvas'); c.width = this.canvas.width; c.height = this.canvas.height; c.getContext('2d').drawImage(this.canvas, 0, 0); return c; }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.observer.disconnect(); this.controls.dispose(); this.map = null; this.sync(); for (const s of this.assets.values()) s.asset?.dispose(); this.assets.clear(); this.renderer.dispose(); this.canvas.remove(); this.labels.remove(); }
+  dispose() { this.dead = true; this.stop.abort(); cancelAnimationFrame(this.raf); this.observer.disconnect(); this.controls.dispose(); this.map = null; this.sync(); for (const s of this.assets.values()) s.asset?.dispose(); this.assets.clear(); this.renderer.dispose(); this.canvas.remove(); this.labels.remove(); }
 }
 /** A bow from one point to another. */
 function arc(a, b) { const h = a.distanceTo(b) * 0.22; return Array.from({ length: 25 }, (_, i) => a.clone().lerp(b, i / 24).setY(a.y + Math.sin(i / 24 * Math.PI) * h)); }

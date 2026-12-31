@@ -84,8 +84,18 @@ export function PictureMenu({ name, className }: { name: string; className?: str
 }
 
 // ---- Music
-/** What a track is called, and which galaxies play it. */
-export function trackNote(m: Media | null, id: string | null) { if (!id || !m?.music) return ""; const u = m.music.usersOf(id); return u.length ? u.slice(0, 2).map((n: string) => ed.galaxyTitle(n)).join(", ") + (u.length > 2 ? ` +${u.length - 2}` : "") : "not used by any galaxy"; }
+/** star 0: the whole galaxy, but for the stars in except. extra: the place of a track that something inside the galaxy starts. */
+export interface Place { stage: string; star?: number; except?: number[]; extra?: number }
+/** Where a track is heard: first where it is the music of a whole galaxy. Galaxies that are only named in the tables are left out. */
+export function placesOf(m: Media | null, id: string | null): Place[] {
+  if (!id || !m?.music) return []; const known = new Set([...ed.stages.galaxies, ...ed.stages.zones].map((s) => s.name)), order = ed.galaxyOrder(), at = (n: string) => { const i = order.indexOf(n); return i < 0 ? 999 : i; }, kind = (p: Place) => (p.extra !== undefined ? 2 : p.star ? 1 : 0);
+  return (m.music.placesOf(id) as Place[]).filter((p) => known.has(p.stage) || ed.game.docs.has(`stagedata/${p.stage}/${p.stage}scenario.arc`.toLowerCase())).sort((a, b) => kind(a) - kind(b) || at(a.stage) - at(b.stage));
+}
+/** Which galaxies play a track, in a few words; all: every one of them. */
+export function trackNote(m: Media | null, id: string | null, all = false) {
+  if (!id || !m?.music) return ""; const seen = new Map<string, Place>(); for (const p of placesOf(m, id)) if (!seen.has(p.stage)) seen.set(p.stage, p);
+  const u = [...seen.values()].map((p) => `${ed.galaxyTitle(p.stage)}${p.extra !== undefined ? " (extra track)" : p.star ? ` (star ${p.star})` : ""}`); return u.length ? u.slice(0, all ? undefined : 2).join(", ") + (u.length > 2 && !all ? ` +${u.length - 2}` : "") : "not used by any galaxy";
+}
 export async function listen(id: string) {
   const m = media?.music, key = `track:${m?.streamOf(id)?.name || id}`; if (player.id === key) { player.toggle(); return; }
   try { const f = await m?.file(id); if (!f) { toast("This track has no audio file", { description: "The game plays it note by note with its own instruments." }); return; } player.openAST(key, trackTitle(id), f.data); player.play(); } catch (e) { ed.fail("The track cannot be played", e); }
@@ -119,7 +129,7 @@ export function MusicMenu({ name, star = 0, extra, className }: { name: string; 
   const m = useMedia(), p = usePlayer(), music = m?.music, isExtra = extra !== undefined;
   const now = isExtra ? { id: music?.extrasOf(name)[extra] || null, own: true } : music?.trackOf(name, star) || { id: null, own: false }, id = now.id as string | null, stream = id ? music?.streamOf(id) : null, playing = p.playing && p.id === `track:${stream?.name}`;
   const choose = (x: string | null) => { if (!needMod()) return; if (isExtra) music.chooseExtra(name, extra, x); else music.choose(name, star, x); }, replaced = id && music?.isReplaced(id);
-  const label = !music ? "Reading the music…" : id ? `${trackTitle(id)}${replaced && !music.isOwn(id) ? " (your audio)" : ""}` : isExtra ? "None" : "No track in the table";
+  const label = !music ? "Reading the music…" : id ? `${trackTitle(id)}${replaced && !music.isOwn(id) ? " (changed)" : ""}` : isExtra ? "None" : "No track in the table";
   const groups = ed.galaxyGroups();
   return (
     <span className={cn("flex min-w-0 items-center gap-1", className)}>
