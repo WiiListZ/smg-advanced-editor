@@ -196,8 +196,10 @@ export class Cxx {
     this.i++; this.scope = was; d.complete = true; d.layout = null; for (const f of this.late) this.finish(f); this.late = late; if (!this.late) this.late = null;
   }
   finish(f) { if (this.mine(f.file)) this.waiting.push(f); }
+  /** A header that points to a class it forgets to name: it works only after another header. Without this member all those behind it would be in the wrong place. */
+  leans() { const n = this.t.v; if (this.t.k !== "id" || this.mine(this.t.file) || !["*", "&"].includes(this.peek().v) || this.lookup(n)) return false; const d = { d: "class", name: n, path: [n], bases: [], members: [], serial: serial++, file: this.t.file }; this.root.add(n, d); this.classes.push(d); return true; }
   member(d, short) {
-    this.unknown = null; const at = this.t, s = this.specifiers({ member: true }), ctor = !s.t && this.t.k === "id" && this.t.v === short && this.peek().v === "(", dtor = this.is("~"); if (!s.t && !ctor && !dtor && !this.is("operator")) this.fail(this.unknown || this.t.k === "id" ? `"${this.unknown?.name || this.t.v}" is not known` : `"${this.t.v}" is not expected here`, this.unknown?.at);
+    this.unknown = null; const at = this.t, from = this.i; let s = this.specifiers({ member: true }); if (!s.t && this.leans()) { this.i = from; s = this.specifiers({ member: true }); } const ctor = !s.t && this.t.k === "id" && this.t.v === short && this.peek().v === "(", dtor = this.is("~"); if (!s.t && !ctor && !dtor && !this.is("operator")) this.fail(this.unknown || this.t.k === "id" ? `"${this.unknown?.name || this.t.v}" is not known` : `"${this.t.v}" is not expected here`, this.unknown?.at);
     if (this.eat(";")) { if (s.t.k === "cls" && s.t.d.unnamed && s.defined) { const v = { d: "var", name: "", t: s.t, field: true, cls: d }; d.members.push({ k: "var", v }); for (const [n, l] of s.t.d.scope.names) for (const x of l) if (x.field) d.scope.add(n, { ...x, within: [v, ...(x.within || [])], real: x }); } return; }
     for (;;) {
       let n; if (ctor) { this.i++; n = { name: "()", at, of: null }; n.t = this.suffix(T.void, n, { member: true }); } else if (dtor) { this.i++; this.id(); n = { name: "~", at, of: null }; n.t = this.suffix(T.void, n, { member: true }); }

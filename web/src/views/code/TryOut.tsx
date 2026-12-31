@@ -18,7 +18,7 @@ import { parseAnim } from "../../../js/formats/j3danim.js";
 
 const DEG = Math.PI / 180, HITS: [string, string, string][] = [["onSpin", "Spin", "The player hits it with a spin."], ["onStomp", "Jump on it", "The player lands on it."], ["onGroundPound", "Ground pound", "The player ground-pounds it."], ["onStarBit", "Star Bit", "A Star Bit hits it."]], OTHER = Object.keys(WAYS).filter((w) => !["spin", "stomp", "pound", "star bit"].includes(w));
 /** The scripts of the mod that others use with require. */
-const modules = () => Object.fromEntries((ed.game?.scripts?.list || []).filter((f: any) => f.gives && f.result.program).map((f: any) => [f.name, f.result.program]));
+const modules = () => Object.fromEntries([...(ed.game?.scripts?.list || []), ...(ed.game?.scripts?.active || [])].filter((f: any) => f.gives && f.result.program).map((f: any) => [f.name, f.result.program]));
 const BOX = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(100, 100, 100).translate(0, 50, 0)), new THREE.LineBasicMaterial({ color: 0x9aa3b2 }));
 /** The objects the script puts in the level, where they are now. s: what the view keeps between frames. */
 function showOthers(view: any, s: any, others: any[]) {

@@ -6,6 +6,8 @@ import { addFiles, addLines, keepRegion, parseRiivolution } from '../formats/rii
 const slashes = (p) => String(p).replace(/\\/g, '/'), low = (p) => p.toLowerCase(), clean = (p) => slashes(p).replace(/^\/+|\/+$/g, '').replace(/^\.\//, '');
 const parent = (p) => p.slice(0, Math.max(0, p.lastIndexOf('/'))), safe = (p) => !p.split('/').some((x) => x === '..' || x.includes(':'));
 
+/** Scripts in a folder that stands for the whole disc: they are of the mod, not of the disc. */
+const SCRIPTS = /^scripts\/.*\.(lua|json)$/i;
 /** The game's program. It is not among the files of the disc, but it can be changed like one. */
 export const PROGRAM = 'main.dol';
 
@@ -116,7 +118,7 @@ export class XmlOverlay {
       }
       for (const abs of places) {
         const all = await list(abs); if (!all.length) continue; const deep = it.attrs.recursive !== 'false';
-        if (it.attrs.disc !== undefined) { folders.push({ disc, abs }); for (const f of all) if (!f.dir && (deep || !f.path.includes('/'))) { const path = disc ? `${disc}/${f.path}` : f.path; if (!files.has(low(path))) files.set(low(path), { path, abs: `${abs}/${f.path}`, size: f.size, time: f.time }); } }
+        if (it.attrs.disc !== undefined) { folders.push({ disc, abs }); for (const f of all) if (!f.dir && (deep || !f.path.includes('/')) && (disc || !SCRIPTS.test(f.path))) { const path = disc ? `${disc}/${f.path}` : f.path; if (!files.has(low(path))) files.set(low(path), { path, abs: `${abs}/${f.path}`, size: f.size, time: f.time }); } }
         else if (this.base) { // no place on the disc: each file replaces the ones with its name
           const names = (this.names ??= new Map((await this.disk.list(`${this.base}/files`, true)).filter((f) => !f.dir).map((f) => [low(f.path.split('/').pop()), f.path])));
           for (const f of all) if (!f.dir) { const path = names.get(low(f.path.split('/').pop())); if (path && !files.has(low(path))) files.set(low(path), { path, abs: `${abs}/${f.path}`, size: f.size, time: f.time }); }
@@ -124,11 +126,15 @@ export class XmlOverlay {
         break;
       }
     }
-    this.files = files; this.folders = folders.sort((a, b) => b.disc.length - a.disc.length);
+    this.files = files; this.folders = folders.sort((a, b) => b.disc.length - a.disc.length); await this.#findScripts();
   }
-  get home() { return this.#newPlace(this.mod.patches[0]).abs; }
+  get home() { return this.kept || this.#newPlace(this.mod.patches[0]).abs; }
+  /** The folders of this mod inside the root: those the XML names, and the ones they are in. The root itself can have other mods in it. */
+  get own() { const out = []; for (const f of this.folders) for (let p = f.abs; low(p).startsWith(`${low(this.root)}/`) && !/\/riivolution$/i.test(p); p = parent(p)) if (!out.includes(p)) out.push(p); return out; }
+  // Whoever made the mod may have put its scripts beside its files, and not where this editor would.
+  async #findScripts() { this.kept = null; for (const at of [this.#newPlace(this.mod.patches[0]).abs, ...this.own]) if ((await this.disk.list(`${at}/scripts`, true).catch(() => [])).some((f) => !f.dir && /\.lua$/i.test(f.path))) { this.kept = at; return; } }
   /** Folders this mod keeps its files in: the only ones written to. */
-  get places() { return [...new Set([this.xmlPath, ...this.folders.map((f) => f.abs), ...[...this.files.values()].map((f) => parent(f.abs)), this.#newPlace(this.mod.patches[0]).abs])]; }
+  get places() { return [...new Set([this.xmlPath, ...this.folders.map((f) => f.abs), ...[...this.files.values()].map((f) => parent(f.abs)), this.#newPlace(this.mod.patches[0]).abs, this.home])]; }
   #newPlace(p) { const r = p ? slashes(this.#fill(p.root, {})) : ''; if (clean(r)) return { abs: this.#places({ ...p, params: {} }, '')[0], external: '' }; return { abs: `${this.dir}/${this.slug}`, external: r.startsWith('/') ? `${this.dir.slice(this.root.length + 1)}/${this.slug}/`.replace(/^\//, '') : `${this.slug}/` }; }
   /** Where a file of the disc goes. One the XML does not cover yet is added to it by finish(). */
   target(path) {

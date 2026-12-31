@@ -9,14 +9,18 @@ const slashes = (p) => p.replaceAll("\\", "/").replace(/\/+/g, "/"), dirOf = (p)
 const flat = (p) => { const out = []; for (const x of slashes(p).split("/")) if (x === "..") out.pop(); else if (x !== ".") out.push(x); return out.join("/"); };
 /** Each part of the module data the editor makes by itself: no other module is needed for these. */
 export const NATIVE_DATA = new Set(["NameObjFactory", "ProductMapObj"]);
+/** Modules nearly all the others ask for: what they do is either done by the editor or asked for by the data that needs it. */
+const FRAME = new Set(["Syati_Init", "Syati_ObjectFactories", "Syati_CommonFunctionHooks"]);
 /** string.Format of C#: {0} and the braces written twice. */
 const format = (s, values) => s.replace(/\{\{|\}\}|\{(\d+)\}/g, (all, n) => (all === "{{" ? "{" : all === "}}" ? "}" : values[n] ?? ""));
 
+/** The files are read byte by byte: names and descriptions with accents are UTF-8 nearly always. */
+const utf8 = (s) => { if (!/[\x80-\xff]/.test(s) || /[^\0-\xff]/.test(s)) return s; try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, (c) => c.charCodeAt(0))); } catch { return s; } };
 /** One module from its files: { "source/Lift.cpp": text, … }, the names counted from its folder. */
 export function moduleOf(files, dir = "") {
   const all = new Map(Object.entries(files).map(([p, t]) => [slashes(p).toLowerCase(), { path: slashes(p), text: t }])), raw = all.get("moduleinfo.json"); if (!raw) return null; let info;
-  try { info = JSON.parse(raw.text.replace(/^\ufeff|^ï»¿/, "").replace(/,(\s*[\]}])/g, "$1")); } catch (e) { return { dir: slashes(dir), name: dir.split(/[\\/]/).pop(), info: {}, files: all, error: `ModuleInfo.json cannot be read: ${e.message}` }; }
-  return { dir: slashes(dir), name: info.Name || dir.split(/[\\/]/).pop(), id: info.APIId || null, needs: info.RequiredAPIs || [], likes: info.OptionalAPIs || [], flags: info.CompilerFlags || [], games: info.SupportedGames || [], gives: info.ModuleData || [], asks: info.ModuleExtensionDefinition || [], info, files: all };
+  try { info = JSON.parse(utf8(raw.text).replace(/^\ufeff|^ï»¿/, "").replace(/,(\s*[\]}])/g, "$1")); } catch (e) { return { dir: slashes(dir), name: dir.split(/[\\/]/).pop(), info: {}, files: all, error: `ModuleInfo.json cannot be read: ${e.message}` }; }
+  return { dir: slashes(dir), name: info.Name || dir.split(/[\\/]/).pop(), id: info.APIId || null, needs: info.RequiredAPIs || [], likes: info.OptionalAPIs || [], beside: [info.InstallDependencies || []].flat().map(String).filter((n) => !FRAME.has(n)), flags: info.CompilerFlags || [], games: info.SupportedGames || [], gives: info.ModuleData || [], asks: info.ModuleExtensionDefinition || [], info, files: all };
 }
 /** The names of the data a module gives to others: { NameObjFactory: [{ Name, Function, Include }] } */
 export const dataOf = (m) => { const out = {}; for (const o of m.gives) if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) (out[k] ||= []).push(...(Array.isArray(v) ? v : [])); return out; };
@@ -36,11 +40,15 @@ function written(m, all) {
   return { out, includes };
 }
 
-/** Which other modules a set needs to be read: by the name of what they offer, or because they turn data into code. → { with: [module], missing: [text] } */
-export function neededBy(chosen, others) {
-  const out = [], missing = [], todo = [...chosen], here = (m) => chosen.includes(m) || out.includes(m), take = (m) => { if (!here(m)) { out.push(m); todo.push(m); } }, all = [...chosen, ...others];
+/** The name of the folder of a module, also when it comes out of a .zip of GitHub. */
+const folderOf = (m) => String(m.folder || m.dir.split("/").pop() || "").replace(/-(main|master)$/i, "").toLowerCase();
+/** Which other modules a set needs to be read: by the name of what they offer, because they turn data into code, or because they are to be
+ *  installed with it. → { with: [module], missing: [{ module, needs, data, beside }] }. also: taken in any case. beside: nothing says that it is really used. */
+export function neededBy(chosen, others, also = []) {
+  const out = [...also], missing = [], todo = [...chosen, ...also], here = (m) => chosen.includes(m) || out.includes(m), take = (m) => { if (!here(m)) { out.push(m); todo.push(m); } }, all = [...chosen, ...others];
   for (let m; (m = todo.shift()); ) {
     for (const id of m.needs) { const o = all.find((x) => x.id === id); if (o) take(o); else missing.push({ module: m.name, needs: id }); }
+    for (const n of m.beside) { const o = all.find((x) => x !== m && [folderOf(x), x.id?.toLowerCase(), x.name.toLowerCase()].includes(n.toLowerCase())); if (o) take(o); else if (!missing.some((x) => x.needs === n)) missing.push({ module: m.name, needs: n, beside: true }); }
     for (const k of Object.keys(dataOf(m))) { if (NATIVE_DATA.has(k)) continue; const o = all.find((x) => x.asks.some((a) => a.Name === k)); if (o) take(o); else missing.push({ module: m.name, needs: k, data: true }); }
   }
   return { with: out, missing };
@@ -58,11 +66,13 @@ export function readModules(modules, { base, region = "E", defines = {}, chosen 
     if (quoted) { const f = known.get(from); if (f) { const r = at(f.mod, `${dirOf(f.rel)}/${name}`); if (r) { known.set(r.path, r); return r; } } const near = base.near?.(name, from); if (near) return near; }
     const b = base.find(name); if (b) return b; for (const [m, d] of dirs) { const r = at(m, `${d}/${name}`); if (r) { known.set(r.path, r); return r; } } return null;
   };
-  const pre = new Pre(find, { __MWERKS__: "1", __cplusplus: "199711L", GEKKO: "1", MTX_USE_PS: "1", [`SB4${region}`]: "1", SB4: "1", ...flags, ...defines });
+  const now = new Date().toString().split(" "), day = `${now[1]} ${now[2].replace(/^0/, " ")} ${now[3]}`, time = now[4], pre = new Pre(find, { __MWERKS__: "1", __cplusplus: "199711L", GEKKO: "1", MTX_USE_PS: "1", __DATE__: `"${day}"`, __TIME__: `"${time}"`, [`SB4${region}`]: "1", SB4: "1", ...flags, ...defines });
   cxx.unit(lex(BUILT_IN, "compiler.h"), "compiler.h");
   for (const m of modules) {
     if (!worksWith(m, region)) { cxx.note(`This module is not for the region ${region}`, { file: m.name, line: 1 }); continue; } dirs = dirsOf(m); const list = new Map(); for (const f of [...m.files.values(), ...made.get(m).out.values()]) if (/^(source|codebuild)\/.*\.cpp$/i.test(f.path)) list.set(f.path.toLowerCase(), f.path);
     for (const p of [...list.values()].sort()) { const f = at(m, p); if (idle(m, f)) continue; known.set(f.path, f); try { cxx.unit(pre.unit(f.path, f.text), f.path); units.push({ module: m, path: f.path, rel: f.rel }); } catch (e) { if (!e.at && !/CxxError/.test(e.constructor.name)) throw e; cxx.note(e.message, e.at || { file: f.path, line: 1 }); } }
+    // What makes its objects is named in the data: some headers are only mentioned there.
+    const rows = chosen.includes(m) ? [...NATIVE_DATA].flatMap((k) => dataOf(m)[k] || []) : []; if (rows.length) { const path = `${m.dir || m.name}/ModuleInfo.cpp`; known.set(path, { path, mod: m, rel: "ModuleInfo.cpp" }); try { cxx.unit(pre.unit(path, [...(rows.some((r) => /\bNameObjFactory::/.test(r.Function)) ? ["Game/NameObj/NameObjFactory.h"] : []), ...new Set(rows.map((r) => r.Include).filter((x) => typeof x === "string" && x))].map((h) => `#include "${h}"\n`).join("")), path); } catch (e) { if (!e.at && !/CxxError/.test(e.constructor.name)) throw e; cxx.note(e.message, e.at || { file: path, line: 1 }); } }
     for (const f of m.files.values()) if (/^source\/.*\.s$/i.test(f.path)) cxx.note("A file of assembly (.s) is not read", { file: `${m.dir || m.name}/${f.path}`, line: 1 });
   }
   return { cxx, units, modules, missing: pre.missing, ownerOf: (path) => known.get(path)?.mod || null };

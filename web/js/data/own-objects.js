@@ -1,4 +1,4 @@
-// The objects the open mod adds with Lua scripts: name → { model, title, notes, args: [{ name, value }] }.
+// The objects the open mod adds with Lua scripts: name → { model, title, notes, args: [{ name, value }], off }. off: it does not go into the game, its pack is turned off.
 // core/scripts.js keeps this up to date; the 3D view, the lists of objects and the Inspector read it.
 export const OWN = new Map();
 /** What option `i` of a script's object means, as the other objects' are written in fields.js. */

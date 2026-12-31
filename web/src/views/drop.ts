@@ -13,8 +13,8 @@ import { pictureTarget } from "./models/Textures";
 import { takeIn } from "./mods/ImportMod";
 
 const SOUND = /\.(wav|mp3|ogg|flac|m4a|aac|opus|aiff?|ast|brstm)$/i, PICTURE = /\.(png|jpe?g|webp|bmp|gif)$/i;
-/** An archive with scripts and nothing of a mod. */
-function onlyScripts(zip: Uint8Array) { const names: string[] = []; try { unzipSync(zip, { filter: (f) => { names.push(f.name); return false; } }); } catch { return false; } return names.some((n) => /\.lua$/i.test(n)) && !names.some((n) => /(^|\/)(mod\.json$|riivolution\/)|\.arc$/i.test(n)); }
+/** An archive with scripts, packs of them or modules in C++, and nothing of a mod. */
+function onlyScripts(zip: Uint8Array) { const names: string[] = []; try { unzipSync(zip, { filter: (f) => { names.push(f.name); return false; } }); } catch { return false; } if (names.some((n) => /(^|\/)(mod\.json$|riivolution\/)/i.test(n))) return false; return names.some((n) => /(^|\/)(pack|ModuleInfo)\.json$/i.test(n)) || (names.some((n) => /\.lua$/i.test(n)) && !names.some((n) => /\.arc$/i.test(n))); }
 export function onDropFiles(e: DragEvent) {
   const files = [...(e.dataTransfer?.files || [])]; if (!files.length) return; e.preventDefault();
   const bytes = async (f: File) => new Uint8Array(await f.arrayBuffer()), model = files.find((f) => MODEL_FILES.includes(f.name.split(".").pop()!.toLowerCase())), sound = files.find((f) => SOUND.test(f.name)), picture = files.find((f) => PICTURE.test(f.name));

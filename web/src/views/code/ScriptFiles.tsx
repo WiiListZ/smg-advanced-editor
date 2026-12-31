@@ -1,5 +1,6 @@
-// Scripts from files and into files: a .lua for one, a .zip for several. Files come from a button or are
-// dropped on the window; names that are taken are asked about before anything is changed.
+// Scripts from files and into files: a .lua for one, a .zip for several, for a pack or for modules in C++.
+// Files come from a button or are dropped on the window; names that are taken are asked about before
+// anything is changed.
 import * as React from "react";
 import { FileCode2, FolderOutput, Globe, Package, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -14,11 +15,13 @@ import { api, disk } from "../../../js/api.js";
 import { gameArchives } from "../../../js/data/archives.js";
 import { knownObjects } from "../../../js/data/known-objects.js";
 import { compile } from "../../../js/lua/compile.js";
+import { packNameOf } from "../../../js/core/packs.js";
 import { meet, packScripts, readScripts, renamed, usesOf, withNeeded } from "../../../js/core/script-files.js";
 import { ObjectPicture } from "@/views/level/Catalogue";
-import { openScript } from "./Scripts";
+import { importPack } from "./Packs";
+import { openPack, openScript } from "./Scripts";
 
-const LUA = [{ name: "Lua scripts", extensions: ["lua", "zip"] }], base = (p: string) => p.replaceAll("\\", "/").split("/").pop()!;
+const LUA = [{ name: "Scripts, packs and modules", extensions: ["lua", "zip"] }], base = (p: string) => p.replaceAll("\\", "/").split("/").pop()!;
 const many = (n: number) => (n === 1 ? "1 script" : `${n} scripts`), scripts = () => ed.game?.scripts;
 /** Names of the objects of the game itself. */
 export const known = () => { const set = new Set(knownObjects("smg2").map((o: any) => String(o.name).toLowerCase())); return (n: string) => set.has(n.toLowerCase()); };
@@ -27,14 +30,15 @@ export const known = () => { const set = new Set(knownObjects("smg2").map((o: an
 export async function importScripts(files?: { name: string; data: Uint8Array }[]) {
   if (ed.game?.id !== "smg2") { toast(ed.game ? "Scripts are for Galaxy 2" : "Open Galaxy 2 first"); return; }
   if (!files) { files = []; for (const p of (await api.openFiles(LUA, "Import scripts")) as string[]) { const data = await disk.read(p); if (data) files.push({ name: base(p), data }); } if (!files.length) return; }
-  const { scripts: found, left } = readScripts(files) as { scripts: any[]; left: { from: string; why: string }[] }; scripts().flush();
-  if (!found.length) { toast.error("There is no script to import", { description: left.map((x) => `${x.from}: ${x.why}`).join("\n") }); return; }
-  const list = meet(found, scripts(), known() as any);
+  const { scripts: found, packs, modules, left } = readScripts(files) as { scripts: any[]; packs: any[]; modules: any[]; left: { from: string; why: string }[] }; scripts().flush();
+  if (!found.length && !packs.length && !modules.length) { toast.error("There is no script to import", { description: left.map((x) => `${x.from}: ${x.why}`).join("\n") }); return; }
+  for (const p of packs) await importPack(p); if (modules.length) await dialogs.open("fromCpp", { modules }); if (!found.length) { if (left.length) toast.warning("Not everything was taken over", { description: left.map((x) => `${x.from}: ${x.why}`).join("\n") }); return; }
+  const list = meet(found, scripts(), known() as any), zips = files.filter((f) => /\.zip$/i.test(f.name));
   // One that is new needs no questions.
-  if (list.length === 1 && list[0].state === "new" && !left.length) keep([{ name: list[0].name, as: list[0].name, text: list[0].text }]); else await dialogs.open("importScripts", { list, left });
+  if (list.length === 1 && list[0].state === "new" && !left.length) keep([{ name: list[0].name, as: list[0].name, text: list[0].text }]); else await dialogs.open("importScripts", { list, left, called: zips.length === 1 && !packs.length ? packNameOf(zips[0].name) : "" });
 }
-function keep(list: { name: string; as: string; text: string }[]) {
-  const done = scripts().bring(renamed(list)); if (!done.length) return; openScript(done[0].name);
+function keep(list: { name: string; as: string; text: string }[], pack = "") {
+  const done = scripts().bring(renamed(list), pack); if (!done.length) return; if (pack && done.length > 1) openPack(pack); else openScript(done[0]);
   const bad = done.filter((f: any) => f.result.errors.length).length; toast.success(list.length === 1 ? `${done[0].name} imported` : `${many(done.length)} imported`, { description: bad ? `${list.length === 1 ? "It has" : bad === 1 ? "One has" : `${bad} have`} mistakes, listed under the text. ${bad === 1 ? "It stays" : "They stay"} out of the build until they are corrected.` : "Ctrl+Z takes it back." });
 }
 
@@ -42,12 +46,14 @@ const Sign = ({ kind, model, name }: { kind: string; model?: string | null; name
 const kindOf = (r: any) => (r.info?.mod ? "mod" : r.info?.module ? "module" : "object");
 const line = "flex min-h-12 items-center gap-3 border-b px-3 py-1.5 last:border-b-0";
 
-export function ImportScripts({ list, left, close }: { list: any[]; left: { from: string; why: string }[]; close: (v?: any) => void }) {
+/** called: the name of the .zip they come from, for a pack of their own. */
+export function ImportScripts({ list, left, called = "", close }: { list: any[]; left: { from: string; why: string }[]; called?: string; close: (v?: any) => void }) {
+  const packs: string[] = scripts().packs.map((p: any) => p.name), own = called && list.length > 1 && !scripts().packProblem(called) ? called : "", [to, setTo] = React.useState(""), moves = list.some((s) => !s.there);
   const [off, setOff] = React.useState(() => new Set(list.filter((s) => s.state === "same").map((s) => s.name))), [both, setBoth] = React.useState(() => new Set(list.filter((s) => s.state === "taken").map((s) => s.name)));
   const looks = React.useMemo(() => new Map(list.map((s) => [s.name, compile(s.name, s.text, { modules: [...scripts().modules, ...list.map((x) => x.name)].filter((n) => n !== s.name) } as any) as any])), [list]);
   const on = list.filter((s) => !off.has(s.name)), have = new Set([...scripts().list.map((f: any) => f.name), ...on.map((s) => s.name)]), needs = [...new Set(on.flatMap((s) => usesOf(s.text)).filter((n) => !have.has(n)))];
   const flip = (n: string, x: boolean) => setOff((o) => { const s = new Set(o); if (x) s.delete(n); else s.add(n); return s; });
-  const go = () => { close(true); keep(on.map((s) => ({ name: s.name, as: both.has(s.name) ? s.free : s.there || s.name, text: s.text }))); };
+  const go = () => { close(true); keep(on.map((s) => ({ name: s.name, as: both.has(s.name) ? s.free : s.there || s.name, text: s.text })), to); };
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (on.length) go(); }} className="flex min-h-0 flex-col gap-4">
       <DialogHeader><DialogTitle>Import scripts</DialogTitle><DialogDescription>Choose what to take over. Nothing changes until you import, and it is one step to undo.</DialogDescription></DialogHeader>
@@ -58,12 +64,12 @@ export function ImportScripts({ list, left, close }: { list: any[]; left: { from
           {s.state === "other" && !off.has(s.name) && <span onClick={(e) => e.preventDefault()}><SelectBox className="h-7 w-40 text-xs" aria-label={`What to do with ${s.name}`} value={both.has(s.name) ? "both" : "replace"} onChange={(e) => { const v = e.target.value; setBoth((o) => { const n = new Set(o); if (v === "both") n.add(s.name); else n.delete(s.name); return n; }); }}><option value="replace">Replace mine</option><option value="both">Keep both</option></SelectBox></span>}
         </label>); })}</div>
       {(left.length > 0 || needs.length > 0) && <div className="flex flex-col gap-1 text-xs text-muted-foreground">{left.map((x, i) => <span key={i} className="flex items-start gap-2"><TriangleAlert className="mt-px size-3.5 shrink-0 text-amber-300" />{x.from}: {x.why}</span>)}{needs.length > 0 && <span className="flex items-start gap-2"><TriangleAlert className="mt-px size-3.5 shrink-0 text-amber-300" />They use {needs.join(", ")}, which {needs.length === 1 ? "is" : "are"} not here: ask for {needs.length === 1 ? "that script" : "those scripts"} too.</span>}</div>}
-      <DialogFooter><Button type="button" variant="ghost" onClick={() => close()}>Cancel</Button><Button type="submit" disabled={!on.length} data-import-go>{on.length ? `Import ${many(on.length)}` : "Nothing chosen"}</Button></DialogFooter>
+      <DialogFooter>{moves && (packs.length > 0 || own) && <label className="mr-auto flex items-center gap-2 text-xs text-muted-foreground">Put new ones in<SelectBox value={to} onChange={(e) => setTo(e.target.value)} className="h-8 w-48 text-xs text-foreground" aria-label="Pack" data-import-to><option value="">No pack</option>{own && <option value={own}>A new pack, {own}</option>}{packs.map((p) => <option key={p} value={p}>{p}</option>)}</SelectBox></label>}<Button type="button" variant="ghost" onClick={() => close()}>Cancel</Button><Button type="submit" disabled={!on.length} data-import-go>{on.length ? `Import ${many(on.length)}` : "Nothing chosen"}</Button></DialogFooter>
     </form>
   );
 }
 
-const texts = () => new Map<string, string>(scripts().list.map((f: any) => [f.name, f.text]));
+const texts = () => new Map<string, string>([...scripts().list, ...scripts().active].map((f: any) => [f.name, f.text]));
 /** Saves a script as a file. One that uses others is offered together with them. */
 export async function exportScript(name: string) { scripts().flush(); const all = texts(), with_ = withNeeded([name], all); if (with_.length > 1) await dialogs.open("exportScripts", { chosen: with_, main: name }); else await save([name]); }
 export const exportAll = () => { scripts().flush(); return dialogs.open("exportScripts", {}); };

@@ -16,7 +16,7 @@ import { Scripts } from "./code/Scripts";
 export function SyatiView() {
   useEditor();
   const tab = ed.codeTab, go = (t: any) => { ed.game?.scripts?.flush(); ed.codeTab = t; ed.notify(); };
-  const smg2 = ed.game?.id === "smg2", state = smg2 ? codeState() : "none";
+  const smg2 = ed.game?.id === "smg2" && !!ed.game.scripts, state = smg2 ? codeState() : "none";
   const scriptCount = smg2 ? ed.game.scripts.list.length : 0;
   const needsBuild = state === "missing" || state === "old";
   useActivityNote(tab === "scripts" ? "Writing a script" : tab === "learn" ? "Reading scripting guides" : tab === "modules" ? "Looking after code modules" : "Building the code");

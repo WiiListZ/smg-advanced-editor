@@ -7,7 +7,7 @@ export { goodName } from "./check.js";
 
 /** modules: names of the scripts that end with "return", for require. → { errors, warnings, tree, info, program, uses, requires, kamek }. program is null when there are errors. */
 export function compile(name, text, { modules = null } = {}) {
-  const none = { tree: null, info: { options: {}, args: [], events: [], module: false, mod: false }, program: null, uses: [], requires: [], kamek: { symbols: [], patches: [], objects: [], codes: [] } };
+  const none = { tree: null, info: { options: {}, args: [], events: [], module: false, mod: false }, program: null, uses: [], requires: [], kamek: { symbols: [], patches: [], objects: [], codes: [], touches: [] } };
   try {
     const tree = parse(text), c = check(name, tree, { modules }), order = (l) => l.sort((a, b) => a.line - b.line || a.col - b.col);
     return { errors: order(c.errors), warnings: order(c.warnings), tree, info: c.info, uses: c.uses, requires: c.requires, kamek: c.kamek, program: c.errors.length ? null : writeCode(tree, c) };

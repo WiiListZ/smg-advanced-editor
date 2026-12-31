@@ -180,7 +180,7 @@ export class Game {
   /** Writes every changed file into the game or the mod. Returns their paths. */
   async save(onProgress = null) {
     const mod = this.overlay; if (!mod) throw new Error('No mod is open');
-    const list = [...this.touched], done = [];
+    const list = [...this.touched].sort((a, b) => !!b.gone - !!a.gone), done = []; // what goes first: a script that only changed the size of its letters has the same file
     for (const doc of list) {
       onProgress?.(doc.path, done.length, list.length);
       if (doc.outside) { if (doc.gone) await this.disk.remove(doc.outside); else await this.disk.write(doc.outside, doc.build()); doc.dirty = false; this.touched.delete(doc); done.push(doc.path); continue; }

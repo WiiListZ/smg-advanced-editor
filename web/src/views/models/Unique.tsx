@@ -62,7 +62,7 @@ export function UniqueObject({ name, entries = [], only, about = "look", close }
   const done = async () => {
     if (which === "all") { close({ all: true }); return; } if (which === "code" && !(await ed.ensureMod())) return; setBusy(true);
     try {
-      const moved = entries.filter((e) => e.row.name === object), copy = script && ed.game.scripts.file(to); // a script's object is copied with its script
+      const moved = entries.filter((e) => e.row.name === object), copy = script && ed.game.scripts.file(to, script.pack); // a script's object is copied with its script
       await copyObject(ed.game, name, to, { label: `Unique ${title}`, also: moved.length || copy ? { targets: [...moved.map((e) => e.table), ...(copy ? [copy] : [])], fn: () => { for (const e of moved) e.row.name = to; if (copy) copy.text = setOption(script.text, "model", to); } } : null } as any); ed.library.planets = null;
       if (which === "code") await ed.updateMod({ unique: { ...ed.mod!.info.unique, [to]: object }, syati: { ...ed.mod!.info.syati, on: true } }); ed.viewport?.sync?.(); close({ name: to });
     } catch (e) { ed.fail("The copy could not be made", e); setBusy(false); }

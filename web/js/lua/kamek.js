@@ -47,6 +47,18 @@ export function argumentsIn(name) {
   return out;
 }
 
+const placeText = ({ name, offset }) => { const hex = `0x${offset.toString(16).toUpperCase()}`; return name ? `${name}${offset ? `+${hex}` : ""}` : hex; };
+/** Scripts that cannot live together: they change the same place of the game's code, or make an object with the same name, and only one of the
+ *  two works. list: [{ name, kamek, objects }], objects: the names it makes when they are more than those in kamek → [{ a, b, places: [text], objects: [name] }] */
+export function clashes(list) {
+  const at = new Map(), made = new Map(), out = new Map(), pair = (a, b) => { const id = `${a}|${b}`; return out.get(id) || out.set(id, { a, b, places: [], objects: [] }).get(id); }, add = (l, x) => { if (!l.includes(x)) l.push(x); };
+  for (const s of list) {
+    for (const t of s.kamek.touches || []) { const k = `${t.place.name || ""}|${t.place.offset & ~3}`, l = at.get(k) || at.set(k, []).get(k), other = l.find((x) => x.name !== s.name && !(t.value !== null && x.t.value === t.value && x.t.how === t.how && x.t.place.offset === t.place.offset)); if (other) add(pair(other.name, s.name).places, placeText(t.place)); l.push({ name: s.name, t }); }
+    for (const n of new Set(s.objects || s.kamek.objects || [])) { const other = made.get(n); if (other && other !== s.name) add(pair(other, s.name).objects, n); else made.set(n, s.name); }
+  }
+  return [...out.values()];
+}
+
 // ---- The C++
 const hex = (n) => `0x${(n >>> 0).toString(16).toUpperCase().padStart(8, "0")}`, quote = (s) => `"${s.replace(/[\\"]/g, "\\$&").replace(/\r?\n/g, "\\n").replace(/\t/g, "\\t")}"`;
 /** The symbols the scripts name, and those with letters C++ cannot write: these need their address in each region. */

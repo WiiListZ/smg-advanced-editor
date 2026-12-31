@@ -229,7 +229,7 @@ export function check(name, tree, { modules = null } = {}) {
     });
   };
   // ---- Kamek and the C++ of the game: the names are looked up while the module is built, so they are written in the call itself.
-  const kamek = { symbols: new Set(), patches: [], objects: new Set(), codes: new Set() };
+  const kamek = { symbols: new Set(), patches: [], objects: new Set(), codes: new Set(), touches: [] };
   const named = (w, key) => { // the place a call is about: { name, offset }, or null
     if (w?.k === "string") { const p = placeOf(w.v); if (!p) wrong(w, `"${w.v}" is not a name of the game: write it as in Syati's list, such as "kill__9LiveActorFv" or "kill__9LiveActorFv+0x18"`); else kamek.symbols.add(p.name); return p; }
     if (w?.k === "number") { if (w.v < 0x80000000) wrong(w, "An address of the game begins at 0x80000000"); else warn(w, "An address is right for one region of the game only: a name works in all of them"); return { name: null, offset: w.v }; }
@@ -251,7 +251,7 @@ export function check(name, tree, { modules = null } = {}) {
     if (how === "code") { // the instructions are made here: at the start of the game there is only what they became
       if (w?.k !== "string") { if (w) wrong(w, "The code is written here, between quotes or [[ ]]: it becomes instructions while the module is built"); return; } const r = assemble(w.v); for (const x of r.errors) { const l = w.line + x.line + (w.next ? 1 : 0); wrong(l === w.line ? w : { line: l, col: 1, end: 200 }, x.message); } for (const n of r.names) kamek.symbols.add(n); kamek.codes.add(w.v); return;
     }
-    const place = named(w, key), hook = ["call", "branch", "pointer"].includes(how);
+    const place = named(w, key), hook = ["call", "branch", "pointer"].includes(how); if (e.top && place && (hook ? e.args.length > 1 : how === "nop" || /^write/.test(how))) kamek.touches.push({ how, place, value: hook ? null : number(second) ?? null, line: e.line ?? w.line });
     if (hook && e.args[3]) named(e.args[3], key); if (hook && second && second.k !== "string" && kind(second) & (NUM | OBJ)) { if (third) wrong(third, "The game goes to that address by itself: here there is no function"); return; }
     if (hook || how === "run") {
       const g = signed(second); if (!g) return; const all = place?.name && !place.offset ? argumentsIn(place.name) : null;
@@ -361,5 +361,5 @@ export function check(name, tree, { modules = null } = {}) {
   if (options.solid && !options.model) wrong({ line: 1 }, "Only an object with a model can be solid");
   if (!goodName(name)) wrong({ line: 1 }, "The name of the script must start with a letter and have letters, numbers and _ only");
   const requires = []; { const look = (x) => { if (x.direct?.key === "require" && x.args[0]?.k === "string") requires.push(x.args[0].v); children(x, look); }; tree.body.forEach(look); }
-  return { name, errors, warnings, slots, events, uses: [...uses], requires, kamek: { symbols: [...kamek.symbols], patches: kamek.patches, objects: [...kamek.objects], codes: [...kamek.codes] }, globals: [...globals.values()].map((g) => [g.name, g.slot]), info: { options, args: argList, events: Object.keys(events), module: isModule, mod: isMod } };
+  return { name, errors, warnings, slots, events, uses: [...uses], requires, kamek: { symbols: [...kamek.symbols], patches: kamek.patches, objects: [...kamek.objects], codes: [...kamek.codes], touches: kamek.touches }, globals: [...globals.values()].map((g) => [g.name, g.slot]), info: { options, args: argList, events: Object.keys(events), module: isModule, mod: isMod } };
 }

@@ -36,7 +36,7 @@ export function useOutsideChanges() {
       const s = ed.game?.scripts; if (busy || off || !s?.times || document.hidden) return; busy = true;
       try {
         const { changed, both } = await s.catchUp(); if (off) return; if (changed.length) toast(`${changed.join(", ")} read again`, { description: "Changed by another program.", duration: 1800 });
-        for (const b of both) if (await dialogs.confirm({ title: `${b.name} was changed in two places`, description: "Another program saved this script while it had changes here that were not saved yet. Which one do you want to keep? You can undo the choice.", confirmLabel: "The one from the disk", cancelLabel: "The one here" })) s.take(b.name, b.text);
+        for (const b of both) if (await dialogs.confirm({ title: `${b.name} was changed in two places`, description: "Another program saved this script while it had changes here that were not saved yet. Which one do you want to keep? You can undo the choice.", confirmLabel: "The one from the disk", cancelLabel: "The one here" })) s.take(b.file, b.text);
       } catch (e) { console.warn("Scripts on the disk", e); } finally { busy = false; }
     };
     const t = window.setInterval(look, 1500); window.addEventListener("focus", look); void look(); return () => { off = true; window.clearInterval(t); window.removeEventListener("focus", look); };

@@ -35,6 +35,7 @@ import { MissingModels } from "@/views/level/MissingModels";
 import { GhostsWindow } from "@/views/level/Ghosts";
 import { ObjectCollision } from "@/views/level/ObjectCollision";
 import { FromCpp } from "@/views/code/FromCpp";
+import { AddToPack, ImportPack, NewPack } from "@/views/code/Packs";
 import { ExportScripts, ImportScripts } from "@/views/code/ScriptFiles";
 import { NewScript } from "@/views/code/Scripts";
 import { CutsceneBuilder } from "@/views/code/CutsceneBuilder";
@@ -88,6 +89,9 @@ const WINDOWS: Record<string, { size: string; bare?: boolean; body: (props: any)
   newScript: { size: "flex max-h-[92vh] max-w-[920px] flex-col overflow-hidden", body: (p) => <NewScript {...p} /> },
   cutsceneBuilder: { size: "flex h-[min(860px,94vh)] max-w-[min(1180px,96vw)] flex-col overflow-hidden", body: (p) => <CutsceneBuilder {...p} /> },
   importScripts: { size: "flex max-h-[88vh] max-w-[640px] flex-col overflow-hidden", body: (p) => <ImportScripts {...p} /> },
+  newPack: { size: "flex max-h-[88vh] max-w-[600px] flex-col overflow-hidden", body: (p) => <NewPack {...p} /> },
+  addToPack: { size: "flex max-h-[88vh] max-w-[520px] flex-col overflow-hidden", body: (p) => <AddToPack {...p} /> },
+  importPack: { size: "flex max-h-[90vh] max-w-[680px] flex-col overflow-hidden", body: (p) => <ImportPack {...p} /> },
   exportScripts: { size: "flex max-h-[88vh] max-w-[600px] flex-col overflow-hidden", body: (p) => <ExportScripts {...p} /> },
   fromCpp: { size: "flex h-[min(880px,94vh)] max-w-[min(1240px,96vw)] flex-col overflow-hidden", body: (p) => <FromCpp {...p} /> },
   uniqueObject: { size: "max-w-[540px]", body: (p) => <UniqueObject {...p} /> },

@@ -117,7 +117,7 @@ export async function toPlay(): Promise<any> {
 }
 export async function playInDolphin() {
   if (ed.inGame && ed.base) {
-    try { const what = await toPlay(); if (!what) return; await api.play(what); const n = ed.game?.scripts?.list.length || 0; toast.success("Dolphin is starting", n ? { description: `${n === 1 ? "Your script is" : `Your ${n} scripts are`} not in the game: code only works in a mod.`, action: { label: "Make a mod…", onClick: () => void ed.needMod("Scripts are loaded into the game by Riivolution or Dolphin, and that needs a mod.") }, duration: 9000 } : undefined); } catch (e) { ed.fail("Dolphin could not start", e); }
+    try { const what = await toPlay(); if (!what) return; await api.play(what); const n = ed.game?.scripts?.active.length || 0; toast.success("Dolphin is starting", n ? { description: `${n === 1 ? "Your script is" : `Your ${n} scripts are`} not in the game: code only works in a mod.`, action: { label: "Make a mod…", onClick: () => void ed.needMod("Scripts are loaded into the game by Riivolution or Dolphin, and that needs a mod.") }, duration: 9000 } : undefined); } catch (e) { ed.fail("Dolphin could not start", e); }
     return;
   }
   try {

@@ -1,10 +1,12 @@
 // Syati: custom code for Super Mario Galaxy 2. The headers, the modules and the build tool come
 // from their own repositories and the compiler from the person using it; nothing is bundled here.
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { unzipSync } from "fflate";
+import { discPath } from "../web/js/core/packs.js";
+import { folderIn, pageOf, withMore } from "../web/js/lua/convert/libraries.js";
 
 const REGIONS = ["SB4E", "SB4P", "SB4J", "SB4K", "SB4W"];
 const exists = (...p: string[]) => existsSync(join(...p));
@@ -19,19 +21,30 @@ export async function status({ folder = "", modules = "", tool = "" }: { folder?
 }
 
 const ignored = async (root: string) => (await readFile(join(root, ".moduleignore"), "utf8").catch(() => "")).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+/** What the ModuleInfo.json of a module says, and its files with text. */
+async function about(dir: string) {
+  let info: any = {}, error = ""; const folder = basename(dir);
+  try { info = JSON.parse((await readFile(join(dir, "ModuleInfo.json"), "utf8")).replace(/^\ufeff/, "")) || {}; } catch { error = "ModuleInfo.json cannot be read"; }
+  const files = (await readdir(dir, { withFileTypes: true, recursive: true })).filter((f) => f.isFile() && /\.(cpp|c|cxx|h|hpp|s|json|md|txt)$/i.test(f.name) && !/[\\/]\.git([\\/]|$)/.test(f.parentPath)).map((f) => join(f.parentPath, f.name).slice(dir.length + 1).replaceAll("\\", "/")).sort();
+  return { folder, path: dir, name: info.Name || folder, author: info.Author || "", description: info.Description || "", games: info.SupportedGames || [], error, files };
+}
 export async function modules(root: string) {
   if (!root || !existsSync(root)) return [];
   const off = new Set(await ignored(root)), out = [];
-  for (const e of await readdir(root, { withFileTypes: true })) {
-    if (!e.isDirectory() || e.name.startsWith(".")) continue;
-    const dir = join(root, e.name), infoFile = join(dir, "ModuleInfo.json");
-    if (!existsSync(infoFile)) continue;
-    let info: any = {}, error = "";
-    try { info = JSON.parse((await readFile(infoFile, "utf8")).replace(/^\ufeff/, "")); } catch { error = "ModuleInfo.json cannot be read"; }
-    const files = (await readdir(dir, { withFileTypes: true, recursive: true })).filter((f) => f.isFile() && /\.(cpp|c|cxx|h|hpp|s|json|md|txt)$/i.test(f.name) && !/[\\/]\.git([\\/]|$)/.test(f.parentPath)).map((f) => join(f.parentPath, f.name).slice(dir.length + 1).replaceAll("\\", "/")).sort();
-    out.push({ folder: e.name, path: dir, name: info.Name || e.name, author: info.Author || "", description: info.Description || "", games: info.SupportedGames || [], error, on: !off.has(e.name), files });
-  }
+  for (const e of await readdir(root, { withFileTypes: true })) if (e.isDirectory() && !e.name.startsWith(".") && exists(root, e.name, "ModuleInfo.json")) out.push({ ...(await about(join(root, e.name))), on: !off.has(e.name) });
   return out;
+}
+// Folders of a mod that have no code in them: those of the disc, and what the editor keeps there.
+const NO_CODE = /^(\..*|\$.*|node_modules|files|sys|disc|scripts|saves|originals|before-gle|riivolution|audiores|homebutton2|layoutdata|lightdata|localizedata|mappartsdata|moviedata|objectdata|particledata|scenariodata|stagedata|systemdata|customcode)$/i, CODE = /^(syati|modules?|source|src|code|c\+\+|cpp)/i;
+/** The modules that came with a mod. places: { path, all }, to look in all of the folder, or only in the folders in it that are called like code: beside an XML there can be anything. */
+export async function within(places: { path: string; all: boolean }[]) {
+  const found = new Map<string, any>(), seen = new Set<string>(); let left = 3000;
+  const look = async (dir: string, depth: number, all: boolean) => {
+    const id = `${resolve(dir).toLowerCase()}|${all}`; if (seen.has(id) || left-- <= 0) return; seen.add(id); const list = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    if (all && list.some((f) => f.isFile() && f.name === "ModuleInfo.json")) { const at = resolve(dir); found.set(at.toLowerCase(), await about(at)); return; }
+    if (depth < 5) for (const e of list) if (e.isDirectory() && !NO_CODE.test(e.name) && (all || CODE.test(e.name))) await look(join(dir, e.name), depth + 1, true);
+  };
+  for (const p of places) if (p.path) await look(p.path, 0, p.all); return [...found.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 }
 export async function toggle(root: string, folder: string, on: boolean) {
   const list = (await ignored(root)).filter((x) => x !== folder);
@@ -76,12 +89,15 @@ async function download(url: string) {
   if (!res.ok) throw new Error(`Download failed (HTTP ${res.status}): ${url}`);
   return new Uint8Array(await res.arrayBuffer());
 }
-/** source: "git:https://github.com/a/b" or "git_folder:https://github.com/a/b/tree/branch/folder" (as in SyatiManager's library). */
+/** Several modules are folders of the same repository: its download is kept for a few minutes. */
+let zipped: { url: string; data: Uint8Array; at: number } | null = null;
+async function repository(url: string) { if (zipped?.url === url && Date.now() - zipped.at < 5 * 60_000) return zipped.data; const data = await download(url); zipped = { url, data, at: Date.now() }; setTimeout(() => { if (zipped?.data === data) zipped = null; }, 5 * 60_000 + 1000).unref?.(); return data; }
+/** source: "git:https://github.com/a/b", "git_folder:https://github.com/a/b/tree/branch/folder" or "lginc:Folder" (as in SyatiManager's library). */
 export async function install(source: string, to: string) {
-  const m = source.match(/^(?:git|git_folder):https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?(?:\/tree\/([^/]+)\/(.+?))?\/?$/);
+  const m = pageOf(source).match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?(?:\/tree\/([^/]+)\/(.+?))?\/?$/);
   if (!m) throw new Error("Not a GitHub address");
   if (existsSync(to) && (await readdir(to)).length) throw new Error(`${basename(to)} is already there`);
-  const zip = await download(`https://api.github.com/repos/${m[1]}/${m[2]}/zipball${m[3] ? `/${m[3]}` : ""}`), folder = m[4] ? `${decodeURIComponent(m[4])}/` : "";
+  const zip = await repository(`https://api.github.com/repos/${m[1]}/${m[2]}/zipball${m[3] ? `/${m[3]}` : ""}`), folder = m[4] ? `${decodeURIComponent(m[4])}/` : "";
   await unzipTo(zip, to, (name) => { const inner = name.split("/").slice(1).join("/"); return inner.startsWith(folder) ? inner.slice(folder.length) : null; });
   return { ok: true };
 }
@@ -99,6 +115,15 @@ export async function setup(folder: string) {
   if (!existsSync(tool)) { const data = await download(TOOL); if (data[0] !== 0x4d || data[1] !== 0x5a) throw new Error("The build tool could not be downloaded"); await writeFile(tool, data); done.push("SyatiModuleBuildTool"); }
   const modules = join(root, "Modules"); await mkdir(modules, { recursive: true });
   return { folder: root, tool, modules, done };
+}
+/** Modules that others need, taken from that list into the editor's own folder. folders: their names in the list. → what is in that folder, as sources() gives it */
+export async function getLibraries(folders: string[], own: string, cache: string) {
+  const root = join(own, "syati-modules"), list: any[] = folders.length ? withMore(await library(cache, false)) : [];
+  for (const f of folders) {
+    const x = list.find((y) => folderIn(y) === f); if (!x || !/^[\w.-]+$/.test(f) || /^\.+$/.test(f)) throw new Error(`${f} is not in the list of modules`); const to = join(root, f), stage = `${to}.new`; await rm(stage, { recursive: true, force: true });
+    await install(String(x.Install || x.InstallUrl || ""), stage); if (!exists(stage, "ModuleInfo.json")) { await rm(stage, { recursive: true, force: true }); throw new Error(`${f} has no ModuleInfo.json`); } await rm(to, { recursive: true, force: true }); await rename(stage, to);
+  }
+  return existsSync(root) ? sources(root) : [];
 }
 /** SyatiManager's list of modules (BSD 3-Clause), kept for when there is no connection. */
 export async function library(cache: string, sync: boolean) {
@@ -125,13 +150,43 @@ async function textsIn(dir: string, left = { bytes: READ_MOST }) {
 }
 /** The modules in a folder: itself, those directly inside it, or one level further down. rest: what a module has beside its code. */
 export async function sources(path: string) {
-  const root = resolve(path), left = { bytes: READ_MOST }, one = async (dir: string) => ({ folder: basename(dir), path: dir.replaceAll("\\", "/"), files: await textsIn(dir, left), rest: (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() && !/^(\..*|source|include|codegen|codebuild|codebuildexport|symbols|build|docs?|images?|screenshots?)$/i.test(e.name)).map((e) => e.name) }); if (exists(root, "ModuleInfo.json")) return [await one(root)];
+  const root = resolve(path), left = { bytes: READ_MOST }, onDisc = async (dir: string) => (await Promise.all((await readdir(dir, { withFileTypes: true, recursive: true })).filter((e) => e.isFile()).map(async (e) => { const abs = join(e.parentPath, e.name), to = discPath(relative(dir, abs).replaceAll("\\", "/").replace(/^disc\//i, "")); return to ? [{ path: to, abs: abs.replaceAll("\\", "/"), size: (await stat(abs)).size }] : []; }))).flat(), one = async (dir: string) => ({ folder: basename(dir), path: dir.replaceAll("\\", "/"), files: await textsIn(dir, left), rest: (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() && !/^(\..*|source|include|codegen|codebuild|codebuildexport|symbols|build|docs?|images?|screenshots?)$/i.test(e.name)).map((e) => e.name), extra: await onDisc(dir) }); if (exists(root, "ModuleInfo.json")) return [await one(root)];
   const inside = async (dir: string) => (await readdir(dir, { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => join(dir, e.name)); const dirs = await inside(root); let found = dirs.filter((d) => exists(d, "ModuleInfo.json"));
   if (!found.length) found = (await Promise.all(dirs.map(inside))).flat().filter((d) => exists(d, "ModuleInfo.json")); const out = []; for (const d of found) out.push(await one(d)); return out;
 }
 /** The headers of Syati and the lists of names, for who has no Syati folder. */
 export async function getHeaders(folder: string) { await unzipTo(await download("https://api.github.com/repos/SMGCommunity/Syati/zipball"), folder, (n) => { const inner = n.split("/").slice(1).join("/"); return /^(include|symbols)\//.test(inner) ? inner : null; }); return { ok: true }; }
 export const headerFiles = async (folder: string, own: string) => { const dir = [folder, own].find((f) => f && exists(f, "include", "syati.h")); return dir ? textsIn(resolve(dir, "include")) : null; };
+
+// ---- Whether Syati's page has something newer than a folder. Every file is compared with the one there, by the
+// sum git gives it: it does not matter where the folder comes from, and nothing has to be noted in it.
+const SYATI = "https://api.github.com/repos/SMGCommunity/Syati", PARTS = ["include", "symbols", "loader"], FRESH = 20 * 3600_000;
+interface Latest { sha: string; date: string; at: number; files: Record<string, string> }
+const sumOf = (data: Uint8Array) => new Bun.CryptoHasher("sha1").update(`blob ${data.length}\0`).update(data).digest("hex");
+/** Git may have changed the ends of the lines as it wrote the file. */
+const isSame = (data: Uint8Array, sum: string) => { if (sumOf(data) === sum) return true; const t = Buffer.from(data).toString("latin1"), unix = t.replaceAll("\r\n", "\n"); return sumOf(Buffer.from(unix, "latin1")) === sum || sumOf(Buffer.from(unix.replaceAll("\n", "\r\n"), "latin1")) === sum; };
+async function latest(cache: string, again: boolean): Promise<Latest> {
+  const old: Latest | null = await readFile(cache, "utf8").then(JSON.parse).catch(() => null); if (old?.files && !again && Math.abs(Date.now() - old.at) < FRESH) return old;
+  const ask = async (path: string) => JSON.parse(new TextDecoder().decode(await download(`${SYATI}/${path}`))), c = await ask("commits/HEAD"), sha = String(c.sha); if (!/^[\da-f]{40}$/.test(sha)) throw new Error("The page of Syati did not answer as expected"); let files = old?.sha === sha ? old!.files : null;
+  if (!files) { const t = await ask(`git/trees/${sha}?recursive=1`); if (t.truncated || !Array.isArray(t.tree)) throw new Error("The list of the files of Syati is not whole"); files = Object.fromEntries(t.tree.filter((f: any) => f.type === "blob" && PARTS.includes(f.path.split("/")[0])).map((f: any) => [f.path, f.sha])); }
+  const l = { sha, date: String(c.commit?.committer?.date || ""), at: Date.now(), files: files! }; await mkdir(dirname(cache), { recursive: true }); await writeFile(cache, JSON.stringify(l)); return l;
+}
+async function behind(folder: string, l: Latest) {
+  const parts = PARTS.filter((p) => exists(folder, p)), out: { path: string; there: boolean }[] = [];
+  for (const [path, sum] of Object.entries(l.files)) { if (!parts.includes(path.split("/")[0])) continue; const data = await readFile(join(folder, path)).catch(() => null); if (!data || !isSame(data, sum)) out.push({ path, there: !!data }); } return out;
+}
+/** The folder the headers and the names are read from, or "" when there is none yet. */
+export const placeOf = (folder: string, own: string) => [folder, own].find((f) => f && (exists(f, "symbols") || exists(f, "include", "syati.h"))) || "";
+/** { date, files: what is not as on the page, clone: the person keeps it with git } */
+export async function newer(folder: string, cache: string, again = false) { const l = await latest(cache, again); return { sha: l.sha, date: l.date, files: await behind(folder, l), clone: exists(folder, ".git") }; }
+/** Writes over only what is different; what is only in the folder stays. keep: called with the files before. */
+export async function update(folder: string, cache: string, keep: (paths: string[]) => Promise<unknown>) {
+  if (exists(folder, ".git")) throw new Error("This folder is kept with git: update it with git pull"); const l = await latest(cache, true), want = new Set((await behind(folder, l)).map((f) => f.path)), got: [string, Uint8Array][] = [];
+  if (want.size) { for (const [name, data] of Object.entries(unzipSync(await download(`${SYATI}/zipball/${l.sha}`)))) { const inner = name.split("/").slice(1).join("/"); if (want.has(inner) && isSame(data, l.files[inner])) got.push([inner, data]); } if (got.length !== want.size) throw new Error("The download is not whole: nothing was changed"); }
+  const base = resolve(folder), at = (p: string) => { const f = resolve(base, p); if (!f.startsWith(base + sep)) throw new Error("The archive has unsafe paths"); return f; }; await keep(got.map(([p]) => at(p)));
+  for (const [p, data] of got) { await mkdir(dirname(at(p)), { recursive: true }); await writeFile(at(p), data); } return { date: l.date, files: got.map(([p]) => p) };
+}
+
 /** The folder with the lists: the one of Syati, or the editor's own. */
 export const withNames = (folder: string, own: string) => (folder && exists(folder, "symbols") ? folder : own);
 export const listOf = (folder: string, region: string) => (REGIONS.includes(region) ? readFile(join(folder, "symbols", `${region}.txt`), "utf8").catch(() => "") : "");

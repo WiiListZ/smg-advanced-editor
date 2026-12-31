@@ -384,7 +384,17 @@ end
 
 ![The scripting lessons](docs/images/syati.png)
 
-**Modules in C++.** The community writes modules in C++ for [Syati](https://github.com/SMGCommunity/Syati), its code loader. **Modules** gets them, turns them on and off, and starts new ones. **From C++…** reads one and writes a Lua script that does the same; what has no translation is listed with its file and line. Modules left in C++ need a compiler: **Build** lists what is missing and can download Syati, the [Kamek](https://github.com/Treeki/Kamek) linker and the module build tool from their own pages. The compiler, CodeWarrior, is a commercial program; the editor neither includes nor downloads it.
+**Packs.** Scripts that belong together can live in a pack: an enemy and its helper, a set of rules, a whole library. A switch turns the pack on or off in the game without deleting anything. **Export…** makes one `.zip` with the scripts, their models and your notes; whoever drops it on the window has the pack, and a newer version updates it without losing what they changed. A search above the list finds packs and scripts by name, author or the objects they make.
+
+**Mods of others.** Open a mod from its Riivolution XML or its folder, and **Code** shows what it has: its scripts and packs, its Syati modules in C++, ready to be read or turned into Lua, and the compiled file the game loads, with the objects in it and the functions of the game it changes. A build never replaces that file without asking.
+
+![Packs of scripts](docs/images/packs.png)
+
+**Modules in C++.** The community writes modules in C++ for [Syati](https://github.com/SMGCommunity/Syati), its code loader. **Modules** gets them, turns them on and off, and starts new ones. **From C++…**, or a module's `.zip` dropped on the window, turns it into a pack: a Lua script that does the same, with the models of the module. The editor reads `ModuleInfo.json`, takes several modules at once, and offers to download the ones they need. What has no translation is listed with its file and line.
+
+When Syati gets new headers and names, the editor says so and updates your copy: only the files that are different are written.
+
+Modules left in C++ need a compiler: **Build** lists what is missing and can download Syati, the [Kamek](https://github.com/Treeki/Kamek) linker and the module build tool from their own pages. The compiler, CodeWarrior, is a commercial program; the editor neither includes nor downloads it.
 
 ## A galaxy of your own
 
@@ -467,6 +477,7 @@ Try a mod before you share it. What follows says what was played in Dolphin and 
 | --- | --- |
 | Scripts, copied objects, new models with collision, new galaxies in all places, a new game with its hub, pipe and star list | Galaxy 2, American version |
 | Scripts with a race, a boss, a star to win, a lift on a path; scripts that change the code of the game, with assembly | Galaxy 2, American version |
+| Packs, one of them off; six C++ modules turned into scripts, with two areas and three objects | Galaxy 2, American version |
 | Collision with another surface on every material, and a box drawn on it | Galaxy 2, American version |
 | Characters and objects with a path placed in a level | Galaxy 1 European, Galaxy 2 American |
 | Cutscenes with new characters | Galaxy 1 European, Galaxy 2 American |
@@ -477,7 +488,8 @@ Try a mod before you share it. What follows says what was played in Dolphin and 
 The other regions, and a real console, were not tried.
 
 - **Code is made for one region**: that of the game you edit. Galaxy 1 has no scripts, because Syati is for Galaxy 2 only.
-- **Scripts made from C++**: all the modules used to test the converter give a script without mistakes, but only a few were played. Virtual base classes and `.s` files are not translated: no module of the test had them. Lua counts fractions with more digits than the C++ of the game, so very long sums can differ in the last ones.
+- **Scripts made from C++**: all the 205 public modules used to test the converter give a script without mistakes. In two of them a few places have no translation, because they were written for older headers of Syati. Only a few were played. Virtual base classes and `.s` files are not translated: no module of the test had them. Lua counts fractions with more digits than the C++ of the game, so very long sums can differ in the last ones.
+- **The compiled code of other mods** can be looked at, but not changed or turned back into text. Reading it was tried with files made for the test, not with a published mod.
 - **The picture of cutscenes**: much of what actors do is only in the game's code. For those moments the picture shows the likeliest animation, and the details of the clip say so.
 - **Recordings of Ghosts** need Windows. Those for a Cosmic Spirit or a Tip Network repeat the buttons with Mario, without the pointer. The races against a Jibberjay cannot be recorded.
 - **Added languages**: the consoles have no setting for them, so **F5** and the option *Language* of an exported mod turn them on. The HOME menu stays in the language of the console.

@@ -16,6 +16,8 @@ import { CodeBox } from "@/app/code-box";
 import { dialogs } from "@/app/dialogs-store";
 import { api, disk } from "../../../js/api.js";
 import { langOf } from "../../../js/core/highlight.js";
+import { folderIn as folderOf, pageOf } from "../../../js/lua/convert/libraries.js";
+import { ModuleOfMod, useBrought, useFolder } from "./FromMod";
 import { IdeButton } from "./ide";
 import { isOwnModule, setSyati, syati } from "./make-code";
 
@@ -32,7 +34,8 @@ export function Modules() {
     const v = await dialogs.form({ title: "New C++ module", description: "Makes a folder with ModuleInfo.json and the first files.", confirmLabel: "Make the module", fields: [{ key: "name", label: "Name", type: "text", value: "" }, { key: "author", label: "Author", type: "text", value: ed.mod?.info.author || "" }, { key: "description", label: "Description", type: "text", value: "" }, { key: "sample", label: "Start from", type: "select", value: "object", options: [["object", "A new object"], ["hook", "A hook into the game"], ["empty", "An empty file"]] }] }); if (!v?.name?.trim()) return;
     try { const r = await api.syati.create({ modules: root, ...v, name: v.name.trim() }); memory.folder = r.folder; memory.file = null; again(); } catch (e) { ed.fail("The module was not made", e); }
   };
-  if (!root) return <Empty icon={Package} title="Where are your modules?" text="Modules are folders with C++ code for Galaxy 2. Choose the folder that holds them, for instance the one you use with SyatiManager, or an empty one."><Button size="sm" data-choose-modules onClick={() => void chooseModules()}><FolderOpen />Choose the folder…</Button></Empty>;
+  const came = useBrought()?.filter((x) => x.kind === "module") || [], theirs = [...new Set(came.map((x) => x.path.replaceAll("\\", "/").replace(/\/[^/]+$/, "")))].sort((a, b) => came.filter((x) => x.path.replaceAll("\\", "/").startsWith(`${b}/`)).length - came.filter((x) => x.path.replaceAll("\\", "/").startsWith(`${a}/`)).length)[0];
+  if (!root) return <Empty icon={Package} title="Where are your modules?" text="Modules are folders with C++ code for Galaxy 2. Choose the folder that holds them, for instance the one you use with SyatiManager, or an empty one."><Button size="sm" data-choose-modules onClick={() => void chooseModules()}><FolderOpen />Choose the folder…</Button>{theirs && <Button size="sm" variant="secondary" data-use-modules onClick={() => void useFolder(theirs)}><Package />Use the one of this mod ({came.length} {came.length === 1 ? "module" : "modules"})</Button>}</Empty>;
   return (
     <ResizablePanelGroup direction="horizontal" autoSaveId="modules">
       <ResizablePanel defaultSize={27} minSize={18} maxSize={45}>
@@ -55,8 +58,9 @@ export function Modules() {
   );
 }
 
-function OneModule({ m, again }: { m: any; again: () => void }) {
-  const own = isOwnModule(m), first = m.files.find((f: string) => /source\/.*\.cpp$/i.test(f)) || m.files[0], [file, setFile] = React.useState<string>(memory.file && m.files.includes(memory.file) ? memory.file : first), key = `${m.path}/${file}`, [, redraw] = React.useState(0), [stamp, setStamp] = React.useState(0); memory.file = file;
+/** came: it lies in the folder of the open mod, and is only read. */
+export function OneModule({ m, again, came = false }: { m: any; again: () => void; came?: boolean }) {
+  const own = isOwnModule(m), fixed = own || came, first = m.files.find((f: string) => /source\/.*\.cpp$/i.test(f)) || m.files[0], [file, setFile] = React.useState<string>(memory.file && m.files.includes(memory.file) ? memory.file : first), key = `${m.path}/${file}`, [, redraw] = React.useState(0), [stamp, setStamp] = React.useState(0); memory.file = file;
   // Another program may change the file while it is open here.
   React.useEffect(() => { const t = window.setInterval(() => { if (!document.hidden) setStamp((n) => n + 1); }, 2000); return () => window.clearInterval(t); }, []);
   const read = useJob(async () => { if (!file) return null; const d = await disk.read(key); return { key, text: new TextDecoder().decode(d || new Uint8Array()).replace(/\r\n/g, "\n") }; }, [key, stamp]).value, d = drafts.get(key), text = d?.text ?? (read?.key === key ? read.text : null), dirty = !!d && d.text !== d.saved;
@@ -65,17 +69,17 @@ function OneModule({ m, again }: { m: any; again: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <PanelHead icon={Package} title={own ? "Scripts of this mod" : m.name} type={m.author || undefined}>
-        {!own && <Button size="sm" variant="ghost" className="h-7 text-xs" data-convert title="Writes a script that does the same, without a compiler" onClick={() => void dialogs.open("fromCpp", { path: syati().modules, pick: m.folder })}><FileCode2 />Convert to Lua…</Button>}
+        {!own && <Button size="sm" variant="ghost" className="h-7 text-xs" data-convert title="Writes a script that does the same, without a compiler" onClick={() => void dialogs.open("fromCpp", { path: came ? m.path.replaceAll("\\", "/").replace(/\/[^/]+$/, "") : syati().modules, pick: m.folder })}><FileCode2 />Convert to Lua…</Button>}
         {file && <IdeButton folder={m.path} file={file} />}
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => void api.reveal(m.path)}><FolderOpen />Open the folder</Button>
-        {!own && <Button size="icon" variant="ghost" className="size-7" title="Delete the module" aria-label="Delete the module" onClick={removeIt}><Trash2 /></Button>}
+        {!fixed && <Button size="icon" variant="ghost" className="size-7" title="Delete the module" aria-label="Delete the module" onClick={removeIt}><Trash2 /></Button>}
       </PanelHead>
       {m.description && !own && <p className="m-0 border-b px-3 py-2 text-xs leading-relaxed text-muted-foreground">{m.description}{m.games.length > 0 && !m.games.some((g: string) => /^SB4/.test(g)) && <span className="block text-amber-200">It says it is not for Galaxy 2, so the build leaves it out.</span>}</p>}
       <div className="flex min-h-0 flex-1">
         <nav aria-label="Files" className="w-[210px] shrink-0 overflow-y-auto border-r p-1.5">{m.files.map((f: string) => { const x = drafts.get(`${m.path}/${f}`); return <button key={f} type="button" onClick={() => setFile(f)} title={f} className={cn("flex h-7 w-full cursor-pointer items-center gap-1.5 rounded px-2 text-left text-xs hover:bg-accent", f === file && "bg-accent")}><FileCode2 className="size-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{f}</span>{x && x.text !== x.saved && <span className="text-muted-foreground">•</span>}</button>; })}</nav>
         <div className="flex min-w-0 flex-1 flex-col" onKeyDownCapture={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && dirty) { e.preventDefault(); e.stopPropagation(); void save(); } }}>
-          {text === null ? <div className="flex flex-1 items-center justify-center"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div> : <CodeBox key={key} value={text} lang={langOf(file)} readOnly={own} label={file} className="min-h-0 flex-1" onChange={(v) => { drafts.set(key, { text: v, saved: d?.saved ?? text }); redraw((n) => n + 1); }} />}
-          {!own && <div className="flex h-9 shrink-0 items-center gap-2 border-t px-2 text-[11px] text-muted-foreground"><span className="flex-1 truncate">{own ? "" : dirty ? "Not saved" : "Modules are used by every mod: they are saved on their own, not with the mod."}</span>{dirty && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { drafts.delete(key); redraw((n) => n + 1); }}>Undo the changes</Button>}<Button size="sm" variant="secondary" className="h-7 text-xs" disabled={!dirty} onClick={save}><Save />Save the file</Button></div>}
+          {text === null ? <div className="flex flex-1 items-center justify-center"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div> : <CodeBox key={key} value={text} lang={langOf(file)} readOnly={fixed} label={file} className="min-h-0 flex-1" onChange={(v) => { drafts.set(key, { text: v, saved: d?.saved ?? text }); redraw((n) => n + 1); }} />}
+          {came && <ModuleOfMod m={m} />}{!fixed && <div className="flex h-9 shrink-0 items-center gap-2 border-t px-2 text-[11px] text-muted-foreground"><span className="flex-1 truncate">{own ? "" : dirty ? "Not saved" : "Modules are used by every mod: they are saved on their own, not with the mod."}</span>{dirty && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { drafts.delete(key); redraw((n) => n + 1); }}>Undo the changes</Button>}<Button size="sm" variant="secondary" className="h-7 text-xs" disabled={!dirty} onClick={save}><Save />Save the file</Button></div>}
         </div>
       </div>
     </div>
@@ -85,7 +89,7 @@ function OneModule({ m, again }: { m: any; again: () => void }) {
 // ---- The library: SyatiManager's list
 let shared: any[] | null = null;
 const useLibrary = () => { const [stamp, set] = React.useState(0), job = useJob<any[]>(async () => { if (shared && !stamp) return shared; shared = await api.syati.library(stamp > 0); return shared!; }, [stamp]); return { ...job, sync: () => set((n) => n + 1) }; };
-const folderOf = (x: any) => String(x.FolderName || x.Name || "").replace(/[^\w.-]+/g, ""), sourceOf = (x: any) => plain(x.Install || x.InstallUrl);
+const sourceOf = (x: any) => plain(x.Install || x.InstallUrl);
 const shownIn = (list: any[]) => { const words = memory.q.toLowerCase().split(/\s+/).filter(Boolean); return list.filter((x) => (!memory.category || (x.Categories || []).includes(memory.category)) && words.every((w) => `${x.Name} ${x.Description} ${plain(x.Author)}`.toLowerCase().includes(w))); };
 function LibraryList({ installed, onPick }: { installed: any[]; onPick: () => void }) {
   const lib = useLibrary(), all = lib.value || [], categories = [...new Set(all.flatMap((x) => x.Categories || []))].sort() as string[], [, redraw] = React.useState(0), list = shownIn(all), have = new Set(installed.map((m) => m.folder.toLowerCase())), change = (p: Partial<typeof memory>) => { Object.assign(memory, p); redraw((n) => n + 1); onPick(); };
@@ -101,7 +105,7 @@ function LibraryList({ installed, onPick }: { installed: any[]; onPick: () => vo
 }
 function FromLibrary({ installed, root, again }: { installed: any[]; root: string; again: () => void }) {
   const lib = useLibrary(), list = shownIn(lib.value || []), x = list.find((m) => m.Name === memory.from) || list[0], [busy, setBusy] = React.useState(false); if (!x) return <Empty icon={Library} title={lib.busy ? "Downloading the list…" : "Nothing with these words"} />;
-  const id = folderOf(x), have = installed.some((m) => m.folder.toLowerCase() === id.toLowerCase()), source = sourceOf(x), page = source.replace(/^git(_folder)?:/, "");
+  const id = folderOf(x), have = installed.some((m) => m.folder.toLowerCase() === id.toLowerCase()), source = sourceOf(x), page = pageOf(source);
   const install = async () => { setBusy(true); try { await api.syati.install(source, `${root}/${id}`); toast.success(`${x.Name} is in your folder`, { description: "It goes into the next build." }); again(); } catch (e) { ed.fail(`${x.Name} was not added`, e); } setBusy(false); };
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-5 text-[13px]">

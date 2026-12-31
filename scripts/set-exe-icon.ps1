@@ -109,7 +109,7 @@ public static class ExeIcon {
     const string name = "SMG Advanced Editor", file = "SMGAdvancedEditor";
     byte[] texts = Block("040904B0", 1, 0, new byte[0],
       Text("CompanyName", "WiiListZ"), Text("FileDescription", name), Text("FileVersion", version),
-      Text("InternalName", file), Text("LegalCopyright", "Copyright (c) 2026 WiiListZ, MIT License"), Text("OriginalFilename", file + ".exe"),
+      Text("InternalName", file), Text("LegalCopyright", "Copyright (c) 2027 WiiListZ, MIT License"), Text("OriginalFilename", file + ".exe"),
       Text("ProductName", name), Text("ProductVersion", version));
     return Block("VS_VERSION_INFO", 0, (int)s.Length, s.ToArray(),
       Block("StringFileInfo", 1, 0, new byte[0], texts),

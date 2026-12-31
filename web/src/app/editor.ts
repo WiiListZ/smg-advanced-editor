@@ -355,6 +355,8 @@ class Editor {
       const { path } = await withBackup(`Import mod ${v.name}`, async () => {
         const res = await api.createMod(v.folder, { name: v.name, author: v.author, description: v.description, game: id, region, id: v.name.replace(/[^\w-]+/g, "") || "MyMod", version: "1.0", created: new Date().toISOString(), ...(engine ? { gle: { version: String(engine), region, patches } } : patches ? { patches } : {}) }); let i = 0;
         await Promise.all(Array.from({ length: 6 }, async () => { while (i < files.length) { const f = files[i++]; step(`Copying ${f.path}`, i / files.length); await api.copy(f.from, `${res.path}/files/${f.path}`); } }));
+        // Scripts and modules in C++ that lie beside the files come along: they are not on the disc, and Code shows them.
+        const home = m.path.replace(/\/files$/i, ""); if (id === "smg2") { if ((await disk.list(`${home}/scripts`, true).catch(() => [])).some((f: any) => /\.lua$/i.test(f.path))) await api.copy(`${home}/scripts`, `${res.path}/scripts`); for (const x of await api.syati.within([{ path: home, all: false }]).catch(() => [])) await api.copy(x.path.replaceAll("\\", "/"), `${res.path}/modules/${x.folder}`); }
         return res;
       }); return { path, files: files.length, lines: lines.length };
     }); if (!made) return;

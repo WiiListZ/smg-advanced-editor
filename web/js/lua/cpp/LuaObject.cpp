@@ -1063,16 +1063,16 @@ namespace lua {
 	}
 
 	namespace {
-		// A switch below 1000 belongs to the zone of the object that asks.
+		// A switch below 1000 belongs to the zone of the object that asks: a script of the whole game is in none.
 		void useSwitch(Vm& m, s32 which, s32 how, bool* pOn) {
 			struct Info {
 				JMapIdInfo* id;
 				bool global;
 			};
 			const Object* p = gWorld->find(m.host());
-			if (which < 0 || which >= 1128 || (which >= 128 && which < 1000) || p == NULL)
+			if (which < 0 || which >= 1128 || (which >= 128 && which < 1000) || (which < 1000 && p == NULL))
 				return;
-			JMapIdInfo id(which, p->mZone);
+			JMapIdInfo id(which, p == NULL ? 0 : p->mZone);
 			Info info;
 			info.id = &id;
 			info.global = which >= 1000;

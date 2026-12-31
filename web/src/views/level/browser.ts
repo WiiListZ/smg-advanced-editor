@@ -23,10 +23,11 @@ export function knownList(): Known[] {
   if (cache?.key === key) return cache.list;
   const seen = new Set<string>(), out: Known[] = [], add = (kind: string, name: string, count: number, values: any, own = false, unknown = false) => {
     const id = `${kind}|${name}`; if (seen.has(id)) return; seen.add(id); const i = objectInfo(name, game.id), n = kind === "area" || kind === "camarea" ? areaNote(name) : null, title = n?.[0] && !i.className ? n[0] : i.title;
-    const script = OWN.has(name), group = (i as any).own || (script ? "scripts" : groupOf(kind, own ? name.replace(/Own(Sky)?\d*$/, "$1") : name, i.group));
+    const script = OWN.has(name) && !OWN.get(name)!.off, group = (i as any).own || (script ? "scripts" : groupOf(kind, own ? name.replace(/Own(Sky)?\d*$/, "$1") : name, i.group));
     out.push({ kind, name, title, text: i.notes || n?.[1] || "", group, in: [...new Set([group, ...(script ? ["scripts"] : own ? ["mine"] : []), ...(docOf(name) ? ["edited"] : []), ...(unknown && !i.notes ? ["unknown"] : [])])], count, values, mine: own, search: `${title} ${name} ${kind}`.toLowerCase() });
   };
-  for (const n of OWN.keys()) add("object", n, 0, {});
+  // Those of a pack that is off are not in the game.
+  for (const [n, o] of OWN) if (!o.off) add("object", n, 0, {});
   for (const n of ownModels()) add("object", n, 0, {}, true);
   for (const o of knownObjects(game.id)) add(o.kind, o.name, o.count, o.values);
   for (const o of databaseObjects(game.id)) { const l = o.list, kind = /AreaObj/i.test(l) ? "area" : /CameraCube/i.test(l) ? "camarea" : /PlanetObj/i.test(l) ? "gravity" : /MapParts/i.test(l) ? "mappart" : "object"; if (!seen.has(`mappart|${o.name}`)) add(kind, o.name, 0, {}); }

@@ -187,7 +187,8 @@ async function api(req: Request, url: URL): Promise<Response> {
     case "delete": {
       post(); checkWrite(path, true); if (writable.has(key(path))) throw new Error("This folder cannot be removed from here"); const ofGame = inside(path, games); if (ofGame && (await stat(path).catch(() => null))?.isDirectory()) throw new Error("A folder of the game is never removed");
       if (!inXmlBackups(path)) await backups.keep([path], opOf(req));
-      await rm(path, { recursive: !ofGame, force: true }); if (ofGame) await withoutEmpty(path); return json({ ok: true });
+      await rm(path, { recursive: !ofGame, force: true }); if (ofGame) await withoutEmpty(path); else if (/[\\/]scripts[\\/][^\\/]+[\\/][^\\/]+$/i.test(path)) await rmdir(dirname(path)).catch(() => {}); // the folder of a pack goes with its last file
+      return json({ ok: true });
     }
     case "make-folder": { post(); const { path } = await req.json(); checkWrite(path); await mkdir(path, { recursive: true }); return json({ ok: true }); }
     case "copy": { post(); const { from, to } = await req.json(), one = (await stat(from)).isFile(); checkWrite(to, one); if (!inXmlBackups(to)) await backups.keep(one ? [to] : await copyTargets(from, to), opOf(req)); if (one) await writeSafely(to, { from }); else { await mkdir(dirname(to), { recursive: true }); await cp(from, to, { recursive: true, force: true }); } return json({ ok: true }); }
@@ -335,6 +336,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     case "open-ide": { post(); const b = await req.json(); return json(openInIde(b.id, (await readSettings()).ide?.path || "", b)); }
     case "syati-status": return json(await syati.status(await req.json()));
     case "syati-modules": return json(await syati.modules((await req.json()).modules));
+    case "syati-within": return json(await syati.within((await req.json()).places));
     case "syati-toggle": { post(); const b = await req.json(); checkWrite(b.modules); await backups.keep([join(b.modules, ".moduleignore")], opOf(req, `${b.on ? "Enable" : "Disable"} module ${b.folder}`)); await syati.toggle(b.modules, b.folder, b.on); return json({ ok: true }); }
     case "syati-create": {
       post(); const b = await req.json(); checkWrite(b.modules);
@@ -345,9 +347,14 @@ async function api(req: Request, url: URL): Promise<Response> {
     case "syati-install": { post(); const b = await req.json(); checkWrite(b.to); return json(await syati.install(b.source, b.to)); }
     case "syati-setup": { post(); const b = await req.json(); checkWrite(b.folder); return json(await syati.setup(b.folder)); }
     case "syati-library": return json(await syati.library(join(settingsDir, "syati-modules.json"), url.searchParams.get("sync") === "1"));
+    case "syati-libraries": { const folders = req.method === "GET" ? [] : ((await req.json()).folders as string[]); return json(await syati.getLibraries(folders, settingsDir, join(settingsDir, "syati-modules.json"))); }
     case "syati-addresses": { const b = await req.json(); return json(await syati.addresses({ folder: syati.withNames(b.folder, settingsDir), names: b.names })); }
     case "syati-names": if (req.method === "POST") return json(await syati.getNames(settingsDir)); return new Response(await syati.listOf(syati.withNames(url.searchParams.get("folder") || "", settingsDir), url.searchParams.get("region") || ""), { headers: { "content-type": "text/plain; charset=utf-8" } });
     case "syati-headers": if (req.method === "POST") return json(await syati.getHeaders(settingsDir)); return json(await syati.headerFiles(url.searchParams.get("folder") || "", settingsDir));
+    case "syati-newer": { // is what was downloaded still what Syati's page has?
+      const cache = join(settingsDir, "syati-latest.json"); if (req.method === "GET") { const at = syati.placeOf(url.searchParams.get("folder") || "", settingsDir); return json(at ? { ...(await syati.newer(at, cache, url.searchParams.get("again") === "1")), own: at === settingsDir } : null); }
+      post(); const at = syati.placeOf((await req.json()).folder || "", settingsDir); if (!at) throw new Error("There is no Syati here yet"); const own = at === settingsDir; if (!own) checkWrite(at); return json(await syati.update(at, cache, async (l) => { if (!own) await backups.keep(l, opOf(req, "Update Syati")); }));
+    }
     case "syati-sources": return json(await syati.sources((await req.json()).path));
     case "syati-build": { post(); const b = await req.json(); checkWrite(b.output); await backups.keep([join(b.output, `CustomCode_${b.region}.bin`)], opOf(req, `Build Syati code (${b.region})`)); return json(await syati.build(b)); }
     // ---- Galaxy Level Engine
