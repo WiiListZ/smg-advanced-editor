@@ -54,6 +54,12 @@ export class History {
   }
   undo() { return this.#apply(this.undoStack, this.redoStack, 'before'); }
   redo() { return this.#apply(this.redoStack, this.undoStack, 'after'); }
+  /** Takes back what was done since a mark ({ steps, top }: the steps there were then, and the last one), or since it was saved when
+   *  that is later. Steps that were taken back since then are done again. Returns how many were taken back. */
+  backTo({ steps, top }) {
+    let n = 0; if (this.saved && this.redoStack.includes(this.saved)) { while (this.dirty) this.redo(); return 0; }
+    while (this.top && this.dirty && !steps.has(this.top)) { this.undo(); n++; } if (!n && this.dirty && top && this.redoStack.includes(top)) while (this.top !== top && this.dirty) this.redo(); return n;
+  }
   endMerge() { if (this.top) this.top.merge = null; }
   markSaved() { this.saved = this.top; this.endMerge(); }
   /** Forgets the steps that touched something that is about to be read again. */

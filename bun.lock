@@ -5,6 +5,7 @@
     "": {
       "name": "smg-advanced-editor",
       "dependencies": {
+        "@breezystack/lamejs": "1.2.7",
         "@radix-ui/react-alert-dialog": "1.1.2",
         "@radix-ui/react-checkbox": "1.1.2",
         "@radix-ui/react-collapsible": "1.1.1",
@@ -54,6 +55,8 @@
   },
   "packages": {
     "@babel/runtime": ["@babel/runtime@7.29.20", "", {}, "sha512-Q7uQeXR2XfuvErVZpkPQR71QDIuQ7jNCDgERD8JWLWyREcNj3MGHnt8DMstJPlCnwx5SwNcDsg7ZB/5GqcW+LQ=="],
+
+    "@breezystack/lamejs": ["@breezystack/lamejs@1.2.7", "", {}, "sha512-6wc7ck65ctA75Hq7FYHTtTvGnYs6msgdxiSUICQ+A01nVOWg6rqouZB8IdyteRlfpYYiFovkf67dIeOgWIUzTA=="],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.1", "", { "dependencies": { "@floating-ui/utils": "^0.2.13" } }, "sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA=="],
 

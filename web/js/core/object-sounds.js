@@ -54,16 +54,31 @@ export class ObjectSounds {
   }
   /** A new row for an object, after its others. Returns the key of the new sound. */
   addRow(name, { when = 'animation', trigger, effect, goesOn = false, start = 0, end = null, place = 0 }) {
+    return this.#insert(name, { ...CHANGE, TriggerName: trigger, SoundLabel: effect, StartFrame: Math.round(start), EndFrame: end === null ? -1 : Math.round(end), TriggerType: WHEN[when], SoundType: place + (goesOn ? 1 : 0) }, `New sound for ${name}`);
+  }
+  #insert(name, values, label) {
     const t = this.table; if (!t) throw new Error('Galaxy 1 has no table of these sounds'); if (!this.fits(name)) throw new Error(`The game keeps the sounds and effects of at most ${MOST_NAMES} names, and all are taken`);
-    const run = this.runs.get(low(name)), at = run ? run.first + run.rows.length : t.rows.length, count = run?.rows.length || 0;
-    const row = newRow(t, { ...CHANGE, ObjName: run?.name || name, TriggerName: trigger, SoundLabel: effect, StartFrame: Math.round(start), EndFrame: end === null ? -1 : Math.round(end), TriggerType: WHEN[when], SoundType: place + (goesOn ? 1 : 0) });
-    this.game.edit(`New sound for ${name}`, [t], () => { t.rows.splice(at, 0, row); }); return `row:${count}`;
+    const run = this.runs.get(low(name)), at = run ? run.first + run.rows.length : t.rows.length, count = run?.rows.length || 0, row = newRow(t, { ...values, ObjName: run?.name || name });
+    this.game.edit(label, [t], () => { t.rows.splice(at, 0, row); }); return `row:${count}`;
   }
   changeRow(row, values, label, merge = null) { const t = this.table; this.game.edit(label, [t], () => { Object.assign(row, values); }, merge); }
   /** A sound beside an animation, in the archive of the object. */
   addBas(name, doc, { trigger, effect, goesOn = false, start = 0, end = null }) {
-    const id = this.sounds.effect(effect)?.id; if (id === undefined) throw new Error('This sound was not found'); const path = this.#basPath(doc, trigger), old = doc.file(path), list = old ? parseBAS(old.data) : [], s = newBasSound(id, start, goesOn, goesOn ? end ?? start : start);
-    return this.#write(doc, path, [...list, s], s, `New sound for ${name}`);
+    const id = this.sounds.effect(effect)?.id; if (id === undefined) throw new Error('This sound was not found');
+    return this.#beside(doc, trigger, newBasSound(id, start, goesOn, goesOn ? end ?? start : start), `New sound for ${name}`);
+  }
+  #beside(doc, trigger, s, label) { const path = this.#basPath(doc, trigger), old = doc.file(path); return this.#write(doc, path, [...(old ? parseBAS(old.data) : []), s], s, label); }
+  /** A sound to be put somewhere else. It stays as it is when the one it comes from changes. */
+  copyOf(name, i) { return { of: low(name), game: this.game.id, when: i.when, trigger: i.trigger, effect: i.effect, goesOn: i.goesOn, start: i.start, lasts: i.end === null ? null : i.end - i.start, row: i.row ? { ...i.row } : null, sound: i.bas ? { ...i.bas.sound } : null }; }
+  /** Puts a copied sound into an object, with everything it had: in the table when it comes from there, beside the animation otherwise,
+   *  or where this object can have it. Returns its key. */
+  paste(name, doc, c, { when = c.when, trigger = c.trigger, start = c.start } = {}, label = 'Paste a sound') {
+    const effect = c.effect ? this.sounds.effect(c.effect) : null, from = Math.max(0, start), end = c.lasts === null ? null : Math.max(from + 1, from + c.lasts), beside = when === 'animation' && !!doc, inTable = this.fits(name) && (!!c.row || !beside);
+    if (c.game !== this.game.id && !effect) throw new Error('This game does not have that sound'); if (!inTable && !beside) throw new Error('This object can only have sounds that go with an animation');
+    if (!effect && !(inTable ? c.row : c.sound)) throw new Error('This sound was not found');
+    // A part of another model is not a part of this one.
+    if (inTable) return this.#insert(name, { ...(c.row || { ...CHANGE, SoundType: c.goesOn ? 1 : 0 }), SoundLabel: c.effect, TriggerName: trigger, TriggerType: WHEN[when], StartFrame: Math.round(from), EndFrame: end === null ? -1 : Math.round(end), ...(low(name) === c.of ? {} : { JointName: '' }) }, label);
+    const s = { ...(c.sound || newBasSound(effect.id, from, c.goesOn)), start: from, end: c.goesOn && end !== null ? end : from }; if (effect) s.id = effect.id; return this.#beside(doc, trigger, s, label);
   }
   #basPath(doc, trigger) { const has = (re) => doc.files.find((f) => re.test(f.path) && low(baseName(f.path)) === low(trigger)), own = has(/\.bas$/i), move = has(/\.b(ck|ca)$/i); return own?.path || (move ? move.path.replace(/\.\w+$/, '.bas') : `${this.game.id === 'smg1' ? low(trigger) : trigger}.bas`); }
   // The sounds stand in the order they are heard: a sound can change its place in the list. Returns its new key.

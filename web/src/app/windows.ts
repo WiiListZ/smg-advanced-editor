@@ -31,6 +31,7 @@ async function heard(m: any) {
 export async function go(place: string) {
   if (place.startsWith("way:")) { const [job, what] = JSON.parse(place.slice(4)), gle = await import("./gle") as any; if (["makeWay", "placeWay", "showWay"].includes(job)) { for (let i = 0; i < 100 && !ed.viewport; i++) await new Promise((r) => setTimeout(r, 100)); await gle[job](what); } return; }
   if (place.startsWith("movie:")) { const [, n, ...title] = place.split(":"); await (await import("./movie-place")).placeMovie(Number(n), title.join(":")); return; }
+  if (place.startsWith("canm:")) { const [path, inner] = JSON.parse(place.slice(5)); for (let i = 0; i < 300 && (!ed.viewport || !ed.stage || ed.viewport.pending); i++) await new Promise((r) => setTimeout(r, 100)); await (await import("./canm-list")).openCameraFile(path, inner); return; }
   const [view, tab] = place.split(":");
   if (view === "home") { if (!ed.solo) ed.setWorkspace("home"); if (tab === "newMod") void dialogs.open("newMod", { game: ed.game?.id }); else if (tab === "mods") void dialogs.open("mods"); else if (tab === "import") void dialogs.open("importMod"); return; }
   if (view === "level") { ed.setWorkspace("level"); if (tab) ed.setLevelTab(tab); return; }

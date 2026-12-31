@@ -1,6 +1,6 @@
 // The intro of each star (or a cutscene .canm camera flight): its shots and keyframes on the left, the chosen keyframe in the Inspector.
 import * as React from "react";
-import { ArrowLeft, Clapperboard, Copy, Crosshair, Eye, Link2, MapPin, Play, Trash2, Video, Pause, ClipboardPaste } from "lucide-react";
+import { ArrowLeft, Clapperboard, Copy, Crosshair, Eye, FileDown, FileUp, Link2, MapPin, Play, Trash2, Video, Pause, ClipboardPaste } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SelectBox } from "@/components/ui/select-box";
 import { Separator } from "@/components/ui/separator";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { ed } from "@/app/editor";
 import { dialogs } from "@/app/dialogs-store";
 import { FieldRow, Flag, ScrubNumber, Vec3 } from "@/app/fields";
+import { pickCanm, saveCanm } from "@/app/canm-files";
 import { SHOT_COLORS, STYLES, intro, poseOf, seconds, useIntro } from "@/app/intro";
 import { styleOf, waiting } from "../../../js/core/shots.js";
 
@@ -19,21 +20,24 @@ export function IntroPanel() {
   React.useEffect(() => { intro.enter(); return () => intro.leave(); }, [ed.viewport]);
   React.useEffect(() => { intro.refresh(); }, [ed.scenario, ed.stage, version, c?.path]);
   const remove = async () => { if (await dialogs.confirm({ title: "Delete this intro?", description: "The star then starts right behind Mario, without a flight.", confirmLabel: "Delete", destructive: true })) intro.remove(); };
+  const use = async () => { const d = await pickCanm(); if (d) intro.put(d); }, file = intro.file(), files = file && <span className="flex shrink-0"><Button size="icon" variant="ghost" className="size-7" aria-label="Save as a file" title="Save as a .canm file…" data-canm-save onClick={() => void saveCanm(file.path.split("/").pop(), file.data)}><FileDown /></Button><Button size="icon" variant="ghost" className="size-7" aria-label="Use a file" title="Use a .canm file in its place…" data-canm-use onClick={() => void use()}><FileUp /></Button></span>;
   return (
     <div className="flex h-full flex-col" data-intro-panel>
       <div className="flex shrink-0 flex-col gap-1.5 border-b p-2">
         {c ? <>
           <div className="flex items-center gap-1.5">
-            <Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label="Back to Cutscenes" title="Done — back to Cutscenes (Esc)" onClick={() => intro.finishCustom(true)}><ArrowLeft /></Button>
+            <Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label={`Back to ${c.back || "Cutscenes"}`} title={`Done: back to ${c.back || "Cutscenes"} (Esc)`} onClick={() => intro.finishCustom(true)}><ArrowLeft /></Button>
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold">{c.title}</div>
               {c.subtitle && <div className="truncate text-[10.5px] text-muted-foreground">{c.subtitle}</div>}
             </div>
+            {files}
           </div>
+          {c.around && c.around.list.length > 0 && <label className="flex items-center gap-2 text-xs text-muted-foreground"><span className="shrink-0">Shown around</span><SelectBox className="h-7 min-w-0 flex-1" aria-label="Shown around" value={c.around.list.indexOf(c.around.now)} onChange={(e) => c.around!.set(c.around!.list[Number(e.target.value)] || null)}>{c.around.list.map((e: any, i: number) => <option key={i} value={i}>{c.around!.title(e, i)}</option>)}<option value={-1}>Mario's start point</option></SelectBox></label>}
           {f && <Button size="sm" className="h-7 w-full text-xs" onClick={() => { if (!intro.playing) intro.head = 0; intro.toggle(); }}>{intro.playing ? <Pause /> : <Play />}{intro.playing ? "Stop" : "Play the flight"}</Button>}
         </> : <>
           <SelectBox className="h-8 w-full" aria-label="Star" value={intro.star} onChange={(e) => ed.setScenario(Number(e.target.value))}>{all.map((s: any) => <option key={s.no} value={s.no}>{`${s.no}. ${s.title}${s.has ? "" : " (no intro)"}`}</option>)}</SelectBox>
-          {f && <div className="flex gap-1.5"><Button size="sm" className="h-7 flex-1 text-xs" onClick={() => { if (!intro.playing) intro.head = 0; intro.toggle(); }}>{intro.playing ? <Pause /> : <Play />}{intro.playing ? "Stop" : "Play the intro"}</Button><Button size="sm" variant="ghost" className="h-7 text-xs text-destructive hover:text-destructive" onClick={() => void remove()} aria-label="Delete the intro" title="Delete the intro"><Trash2 /></Button></div>}
+          {f && <div className="flex gap-1.5"><Button size="sm" className="h-7 flex-1 text-xs" onClick={() => { if (!intro.playing) intro.head = 0; intro.toggle(); }}>{intro.playing ? <Pause /> : <Play />}{intro.playing ? "Stop" : "Play the intro"}</Button>{files}<Button size="sm" variant="ghost" className="h-7 text-xs text-destructive hover:text-destructive" onClick={() => void remove()} aria-label="Delete the intro" title="Delete the intro"><Trash2 /></Button></div>}
         </>}
       </div>
       {!f ? <div className="flex flex-col gap-3 p-4">
@@ -41,6 +45,7 @@ export function IntroPanel() {
         <p className="m-0 text-xs leading-relaxed text-muted-foreground">{c ? "Frame the 3D view where the cutscene camera should start, then create the first keyframe." : "The flight over the galaxy when this star starts. Without one the star starts right behind Mario."}</p>
         {!c && <Button size="sm" variant="secondary" onClick={() => intro.create("start")}><MapPin />Fly down to the start point</Button>}
         <Button size="sm" variant="secondary" onClick={() => intro.create("view")}><Video />Start from the 3D view</Button>
+        <Button size="sm" variant="secondary" onClick={() => void use()}><FileUp />Use a .canm file…</Button>
         {!c && others.length > 0 && <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="secondary"><Copy />Copy another star's</Button></DropdownMenuTrigger><DropdownMenuContent align="start">{others.map((s: any) => <DropdownMenuItem key={s.no} onSelect={() => intro.create("copy", s.no)}>{s.no}. {s.title}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>}
       </div>
         : <div className="min-h-0 flex-1 overflow-y-auto p-1">{f.shots.map((s: any, i: number) => (

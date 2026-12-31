@@ -45,7 +45,7 @@ export function CutscenesView() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === " ") go(() => s.toggle());
       else if ((e.key === "Delete" || e.key === "Backspace") && picked.key && keyHere(s.flightAt())?.key === picked.key) go(() => deleteKey(keyHere(s.flightAt()).n));
-      else if (k === "k" && s.inOpenGalaxy && s.flightAt()) go(addKey);
+      else if (k === "k" && s.flightAt()) go(addKey);
       else if ((e.key === "Delete" || e.key === "Backspace") && s.selected) go(() => s.removeSelected());
       else if (e.key === "Home") go(() => s.seek(0));
       else if (e.key === "End") go(() => s.seek(s.cut.layout().total));
@@ -84,7 +84,7 @@ function List() {
   const rows = React.useMemo(() => {
     const films = onlyHere ? [] : (movies || []).filter((m) => !text || `${m.title} ${m.name} movie`.toLowerCase().includes(text)).map((m) => ({ movie: m, title: m.title })); const groups = new Map<string, any[]>(), add = (k: string, c: any) => { if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(c); };
     const now = ed.stage?.name, open = now ? String(ed.galaxyTitle(now)) : ""; // the ones of the open galaxy come first
-    for (const c of s.list || []) { const title = titleOfItem(c), here = now && (c.places.find((p: any) => p[2] === now) || (c.zone && ed.stage.zones.has(c.zone) && [c.zone, "", now])); if (onlyHere && !here) continue; const place = here || c.places[0], galaxy = place?.[2] ? String(ed.galaxyTitle(place[2])) : "", group = v2 ? galaxy || zoneTitle(c.zone) : galaxy || "Not used by any galaxy"; if (text && !`${title} ${c.sheet} ${galaxy} ${c.zone || place?.[0] || ""}`.toLowerCase().includes(text)) continue; add(group, { c, title, note: place || v2 ? `${zoneTitle(place?.[0] || c.zone)} · ${c.sheet}` : `Left over from the making of the game · ${c.sheet}` }); }
+    for (const c of s.list || []) { const title = titleOfItem(c), here = now && (c.places.find((p: any) => p[2] === now) || (c.zone && ed.stage.zones.has(c.zone) && [c.zone, "", now])); if (onlyHere && !here) continue; const place = here || c.places[0], galaxy = place?.[2] ? String(ed.galaxyTitle(place[2])) : "", group = v2 ? galaxy || zoneTitle(c.zone) : galaxy || "Not used by any galaxy"; if (text && !`${title} ${c.sheet} ${galaxy} ${place?.[2] || ""} ${c.zone || place?.[0] || ""}`.toLowerCase().includes(text)) continue; add(group, { c, title, note: place || v2 ? `${zoneTitle(place?.[0] || c.zone)} · ${c.sheet}` : `Left over from the making of the game · ${c.sheet}` }); }
     const mine = open && groups.get(open); if (mine) groups.delete(open);
     return [...(mine ? [{ head: open, count: mine.length, open: true }, ...mine] : []), ...(films.length ? [{ head: "Movies", count: films.length }, ...films] : []), ...[...groups].sort((a, b) => Number(a[0].startsWith("Not used")) - Number(b[0].startsWith("Not used")) || a[0].localeCompare(b[0])).flatMap(([head, list]) => [{ head, count: list.length }, ...list])] as any[];
   }, [s.list, s.version, text, movies, ed.version, ed.stage, onlyHere]);

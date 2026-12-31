@@ -53,7 +53,7 @@ class ShotCapture {
     if (!j) return;
     const shot = readCurrentShot();
     this.job = null;
-    if (j.returnTo !== "level") ed.setWorkspace(j.returnTo);
+    if (j.returnTo !== "level") ed.setWorkspace(j.returnTo, { again: true });
     this.bump();
     if (shot) j.onCapture(shot);
   }
@@ -62,7 +62,7 @@ class ShotCapture {
     const j = this.job;
     if (!j) return;
     this.job = null;
-    if (j.returnTo !== "level") ed.setWorkspace(j.returnTo);
+    if (j.returnTo !== "level") ed.setWorkspace(j.returnTo, { again: true });
     this.bump();
     j.onCancel?.();
   }

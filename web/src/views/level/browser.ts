@@ -32,7 +32,8 @@ export function knownList(): Known[] {
   for (const o of databaseObjects(game.id)) { const l = o.list, kind = /AreaObj/i.test(l) ? "area" : /CameraCube/i.test(l) ? "camarea" : /PlanetObj/i.test(l) ? "gravity" : /MapParts/i.test(l) ? "mappart" : "object"; if (!seen.has(`mappart|${o.name}`)) add(kind, o.name, 0, {}); }
   // What is left: objects the game can make that no level uses and nobody wrote about.
   for (const [name, kind] of ed.factory) if (name !== "Mario" && name !== "MarioActor" && !["object", "mappart", "area", "camarea", "gravity"].some((k) => seen.has(`${k}|${name}`))) add(kind, name, 0, {}, false, true);
-  for (const name of [...(ed.library?.planets?.keys() || []), ...(ed.library?.products?.keys() || [])]) if (name && !seen.has(`object|${name}`) && !seen.has(`mappart|${name}`)) add("object", name, 0, {}, false, true);
+  // The list of planets of Galaxy 1 has remarks of its makers between the names.
+  for (const name of [...(ed.library?.planets?.keys() || []), ...(ed.library?.products?.keys() || [])]) if (/^\w+$/.test(name || "") && !seen.has(`object|${name}`) && !seen.has(`mappart|${name}`)) add("object", name, 0, {}, false, true);
   cache = { key, list: out }; return out;
 }
 let originals: Set<string> | null = null, originalsOf: any = null;

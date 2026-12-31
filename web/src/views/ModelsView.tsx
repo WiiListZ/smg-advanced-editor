@@ -16,6 +16,7 @@ import { useActivityNote } from "@/app/discord-activity";
 import { needMod } from "@/app/media";
 import { StageButton, useModelView } from "@/app/model-stage";
 
+import { usePreviewsAhead } from "@/app/previews";
 import { VirtualRows } from "@/app/virtual-rows";
 import { api, disk } from "../../js/api.js";
 import { databaseObjects, objectInfo } from "../../js/core/names.js";
@@ -54,7 +55,8 @@ function Picture({ name }: { name: string }) { return <ObjectPicture o={{ kind: 
 function List({ now, onPick }: { now: string | null; onPick: (n: string) => void }) {
   const all = useList(), [q, setQ] = React.useState(memory.q), [group, setGroup] = React.useState(memory.group); memory.q = q; memory.group = group;
   const here = React.useMemo(() => { const s = new Set<string>(); if (ed.stage) for (const e of (ed.stage as any).entries?.() || []) s.add(String(modelNameOf(e.row?.name) || "").toLowerCase()); if (ed.viewport?.entries) for (const e of ed.viewport.entries.values()) for (const a of e.assets || []) s.add(a.name.toLowerCase()); return s; }, [ed.stage, ed.workspace]);
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean), found = all.filter((o) => (group === "changed" ? o.changed : group === "here" ? here.has(o.name.toLowerCase()) : !group || o.group === group || group === "mine" && o.mine) && (q || !SMALL.test(o.name) || group === "changed") && words.every((w) => o.search.includes(w)));
+  const found = React.useMemo(() => { const words = q.toLowerCase().split(/\s+/).filter(Boolean); return all.filter((o) => (group === "changed" ? o.changed : group === "here" ? here.has(o.name.toLowerCase()) : !group || o.group === group || group === "mine" && o.mine) && (q || !SMALL.test(o.name) || group === "changed") && words.every((w) => o.search.includes(w))); }, [all, q, group, here]);
+  usePreviewsAhead(React.useMemo(() => found.map((o) => o.name), [found]));
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-col gap-2 p-2 pb-1"><div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a model" className="h-8 pl-8 text-xs" aria-label="Find a model" /></div>

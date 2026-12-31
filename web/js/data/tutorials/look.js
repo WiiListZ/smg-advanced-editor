@@ -43,6 +43,12 @@ export const LOOK = [
         ['Show the star, then the way to it, then Mario.', 'Three shots of two or three seconds are what the original galaxies do.'],
         ['Set **Length of the intro** at the end.', 'Everything gets faster or slower to fit.'],
       ] },
+      { title: 'The camera files of a galaxy', steps: [
+        ['Open **Cameras** › **CANM files**.', 'The intros come first, then the flights the game plays in this galaxy, such as the arrival of a boss. The list has those of the open galaxy only.'],
+        ['Click one.', 'It opens around its object, which plays the animation of that moment. Keyframes work as in an intro. A flight of a scene opens where the scene plays.'],
+        ['**Shown around** chooses another copy of the object, or Mario\'s start point.', 'The game always puts the flight around the object of the scene, so the keyframes stay the same.'],
+        ['The two buttons beside the name save the flight as a .canm file and put another one in its place.', 'They are there for the intros too. In **Files**, where those of all galaxies are, a file of this kind has the button **Open in the camera editor**.'],
+      ] },
     ],
     tips: ['The dark end of the timeline is never seen in the game: the camera should be waiting there. A keyframe added after the last one gets this wait by itself; for other intros press **Wait 1 s at the last view**.', '**Copy another star\'s** brings its intro here, ready to be changed.', 'A slow flight looks better than a long one: let the camera move less, not faster.', '**Look at…** and a click point the camera at something without moving it.'],
     next: ['cameras', 'cutscenes'],

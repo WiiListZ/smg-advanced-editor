@@ -29,8 +29,8 @@ const HOW: Record<string, string> = {
 const useRecordings = () => useJob(() => ghosts.list(), [ed.version, ed.stage]).value || [];
 const placeOf = (t: Target) => (t.kind === "luigi" ? `Star ${t.star}` : `Start point ${t.start}${t.zone ? ` in ${zoneTitle(t.zoneName)}` : ""}`);
 
-export function GhostsWindow({ id, close }: { id?: string; close: () => void }) {
-  useEditor(); const g = useGhosts(true), stage = ed.stage, list = stage ? g.targets() : [], files = useRecordings(), [chosen, choose] = React.useState(id), t = list.find((x) => x.id === chosen) || (id ? list.find((x) => x.id.startsWith(`${id}:`)) : null) || list[0];
+export function GhostsWindow({ id, close: leave }: { id?: string; close: (goesOn?: boolean) => void }) {
+  useEditor(); const close = () => leave(true), g = useGhosts(true), stage = ed.stage, list = stage ? g.targets() : [], files = useRecordings(), [chosen, choose] = React.useState(id), t = list.find((x) => x.id === chosen) || (id ? list.find((x) => x.id.startsWith(`${id}:`)) : null) || list[0];
   React.useEffect(() => { if (!stage) close(); }, [stage]); if (!stage) return null;
   const fileOf = (x: Target) => files.find((f) => f.kind === x.kind && f.number === x.number), unused = files.filter((f) => !list.some((x) => x.kind === f.kind && x.number === f.number));
   const add = (name: string, hint: string) => { close(); void ed.startPlacing("object", name, name === "GhostAttackGhost" ? {} : { Obj_arg0: 0 }, false, { hint }); };

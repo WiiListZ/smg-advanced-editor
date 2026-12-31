@@ -47,6 +47,8 @@ export interface ModInfo { own?: boolean; name: string; author: string; descript
 export interface ObjectDoc { title?: string; notes?: string; group?: string; options?: Record<string, { name: string; text?: string; values?: [number, string][] }> }
 /** path: the mod's folder, or its Riivolution XML. */
 export interface Mod { path: string; info: ModInfo; xml?: boolean }
+/** The steps that were there when an editor was opened, and the last of them. */
+export interface WorkMark { steps: Set<any>; top: any }
 export interface Entry { key: string; kind: string; row: any; zone: any; layer: string; part: string; table: any; inst: any; zm: any; handle?: number; index?: number; path?: Entry; assets?: any[]; world: any; visible: boolean }
 const KIND_FILES: Record<string, string> = { object: "ObjInfo", mappart: "MapPartsInfo", child: "ChildObjInfo", gravity: "PlanetObjInfo", area: "AreaObjInfo", camarea: "CameraCubeInfo", start: "StartInfo", pos: "GeneralPosInfo", demo: "DemoObjInfo", sound: "SoundInfo", zone: "StageObjInfo" };
 
@@ -91,8 +93,8 @@ class Editor {
   levelTab = "outline";
   /** Part of the Code section: the scripts, the modules or the build. */
   codeTab: "scripts" | "learn" | "modules" | "build" = "scripts";
-  /** What the Cameras tab shows: the intro of the star, or the cameras while playing. */
-  cameraTab: "intro" | "play" = "intro";
+  /** What the Cameras tab shows: the intro of the star, the cameras while playing, or every camera file of the game. */
+  cameraTab: "intro" | "play" | "files" = "intro";
   /** The 3D view shows the picture of a camera: its edges are drawn over it. */
   /** The Add panel over the 3D view: the group it opens with ("" for all), or null while closed. */
   snap = { move: 0, turn: 0, ground: false };
@@ -571,12 +573,38 @@ class Editor {
   get under(): Workspace[] { return this.workspace === "home" || this.workspace === "level" ? [] : this.#under.filter((w) => w !== "level" || !!this.stage); }
   /** A tool opened from the 3D editor or from the world map is a large window over it; from Home it takes the whole page. */
   get inWindow() { return this.under.length > 0; }
-  setWorkspace(w: Workspace) {
+  /** Shows another part of the editor at once. What a person does to leave one goes through goTo(), which asks first.
+   *  again: back to a tool that was left for a moment, to do something in the 3D view: it is still the same work. */
+  setWorkspace(w: Workspace, { again = false } = {}) {
     if (w === "home" && this.solo) { void openHome(); return; } const at = this.workspace, under = this.under;
-    if (w !== at) { const back = under.indexOf(w); this.#under = back >= 0 ? under.slice(0, back) : at === "worldmap" || (at === "level" && this.stage) ? [...under, at] : under; this.workspace = w; } this.notify();
+    if (w !== at) {
+      const back = under.indexOf(w), stays = at === "worldmap" || (at === "level" && !!this.stage), was = this.#marks.get(at); this.#under = back >= 0 ? under.slice(0, back) : stays ? [...under, at] : under; this.workspace = w;
+      if (w === "home") this.#marks.clear(); else { if (back >= 0 && was) this.#left = [at, was]; if (back < 0) this.#marks.set(w, again && this.#left?.[0] === w ? this.#left[1] : (!stays && at !== "home" && was) || this.markWork()); } // a tool in the place of another one: what was done there still counts
+    } this.notify();
   }
   /** Closes the window of the tool on the screen, and shows what is behind it. */
-  closeTool() { const back = this.under.at(-1); if (back) this.setWorkspace(back); }
+  closeTool() { const back = this.under.at(-1); if (back) void this.goTo(back); }
+
+  // ---- Leaving an editor: what was changed since it was opened can be saved, or taken back
+  #marks = new Map<Workspace, WorkMark>(); #left: [Workspace, WorkMark] | null = null;
+  /** Remembers where the work is now. */
+  markWork(): WorkMark { const h = this.game?.history; h?.endMerge(); return { steps: new Set(h?.undoStack || []), top: h?.top || null }; }
+  /** Leaves for another part of the editor, when what was changed in the ones that close may go or is saved. */
+  async goTo(w: Workspace) {
+    const at = this.workspace, under = this.under; if (w === at) return; const back = under.indexOf(w);
+    const closing = at === "home" || (w === "home" && this.solo) ? [] : w === "home" ? [...under, at] : back >= 0 ? [...under.slice(back + 1), at] : at === "worldmap" || (at === "level" && this.stage) ? [] : [at];
+    if (!closing.length || await this.mayLeaveSince(this.#marks.get(closing[0]) || { steps: new Set(), top: undefined })) this.setWorkspace(w);
+  }
+  /** Asks about the changes made since a mark that are not saved yet. False: stay. */
+  async mayLeaveSince(mark: WorkMark) {
+    this.game?.scripts?.flush(); const h = this.game?.history; if (this.settings.askOnLeave === false || !h?.dirty || h.top === mark.top) return true;
+    const steps = h.undoStack.slice(h.undoStack.lastIndexOf(h.saved) + 1).filter((s: any) => !mark.steps.has(s)); if (!steps.length && !h.redoStack.length) return true;
+    const names: string[] = [...new Set<string>(steps.map((s: any) => String(s.label)))], more = names.length > 4 ? names.length - 3 : 0, some = more ? names.slice(-3).reverse() : names.reverse();
+    const a = await dialogs.choose({ title: "Save the changes?", description: names.length ? `Not saved yet: ${some.join(", ")}${more ? ` and ${more} more` : ""}.` : "Something was taken back here, and that is not saved yet.", confirmLabel: "Save", otherLabel: "Do not save", cancelLabel: "Go on editing" });
+    if (a === "confirm") return this.save(); if (a !== "other") return false;
+    const done = h.backTo(mark); this.#starStays(); if (done > 0) { const top = h.top, next = h.redoStack.at(-1); toast("The changes were taken back", { id: "undo", duration: 6000, action: { label: "Put them back", onClick: () => { if (this.game?.history === h && h.top === top && h.redoStack.at(-1) === next) for (let n = 0; n < done; n++) h.redo(); this.#starStays(); } } }); }
+    return true;
+  }
   setScenario(n: number) { this.scenario = n; this.viewport?.setScenario(n); this.notify(); }
   setSnap(patch: Partial<{ move: number; turn: number; ground: boolean }>) { this.snap = { ...this.snap, ...patch }; const v = this.viewport; if (v) { v.setSnap(this.snap.move, this.snap.turn); v.groundSnap = this.snap.ground; } this.notify(); }
   #speedTimer: any = 0; #hoverers = new Set<() => void>();

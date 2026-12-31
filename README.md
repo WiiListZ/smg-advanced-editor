@@ -85,7 +85,7 @@ The release called [Auto](https://github.com/WiiListZ/smg-advanced-editor/releas
 
 ## Your first change, step by step
 
-1. In **Home**, open **Worlds and galaxies** (in Galaxy 1 **Domes and galaxies**). The galaxies have the pictures and the names of the game. Click one: it opens in a window of its own.
+1. In **Home**, open **Worlds and galaxies** (in Galaxy 1 **Domes and galaxies**). The galaxies have the pictures and the names of the game, with the name of their files in brackets. Click one: it opens in a window of its own.
 2. Hold the **right mouse button** to look around, and press **W A S D** with it to fly. The wheel goes closer and farther.
 3. **Click a coin or an enemy.** On the right, the Inspector shows everything about it, with an explanation beside each value.
 4. **Drag it** somewhere else. It follows the ground under the pointer.
@@ -109,6 +109,8 @@ There are three ways to work. You can change from one to another at any time.
 | **The game** (as the editor starts) | Into the folder of your game | You want to change levels and play them |
 | **Settings › Keep my changes apart from the game** | Into a folder of its own; the game stays as it is | You do not want the game folder touched |
 | **A mod** (menu **Mods**) | Into the folder of the mod | You want to share your work, write scripts, or make a new game |
+
+When you leave an editor with changes that are not saved, it asks whether to save them. **Do not save** takes back what was changed there and leaves the rest. **Settings › Windows** turns the question off.
 
 Whatever you choose, there are two ways back:
 
@@ -196,6 +198,10 @@ Over the list there are also the **Sky**, the **Lights** (seen as you change the
 ![A camera of the game, moved in its own picture](docs/images/camera-playing.png)
 
 **Cameras › Intro** is the flight that opens a star, on a timeline: press **K** to make a keyframe from what you see.
+
+**Cameras › CANM files** lists the camera files of the open galaxy: its intros, and the flights the game plays there, such as the arrival of a boss. Click one and it opens where the game shows it, around its object, which moves as in its scene. The keyframes work as in an intro, and each flight can be saved as a `.canm` file or replaced with one.
+
+![A camera file of the game, open with its keyframes](docs/images/camera-file.png)
 
 ![The intro of a star on its timeline](docs/images/cameras.png)
 
@@ -291,7 +297,7 @@ Textures and models belong to every object of the same kind. When you change one
 
 The rest happens in the picture itself: drag the characters and the camera, cut or glide to another shot, choose an animation while the character tries it. Click a step to go there, also while the scene plays.
 
-Under the picture you say how the camera of a shot behaves: it **stands still**, **turns after** somebody, **follows** them, or **moves**. A camera that moves has its keyframes right there: go to a moment, drag the picture, and there is one. **Ready moves** make a whole flight with one click, and the flights of the game's own scenes are changed in the same way.
+Under the picture you say how the camera of a shot behaves: it **stands still**, **turns after** somebody, **follows** them, or **moves**. A camera that moves has its keyframes right there: go to a moment, drag the picture, and there is one. **Ready moves** make a whole flight with one click, and the flights of the game's own scenes (CANM) are changed in the same way: drag the picture or a diamond on the time line, or type the numbers of a keyframe on the right. The galaxy does not have to be open for that.
 
 ![The camera of a shot moves from one keyframe to the next](docs/images/cutscene-camera.png)
 
@@ -313,9 +319,11 @@ The time line shows the same scene in seconds, with sounds and fades. A list say
 | --- | --- |
 | **Music** | Listen to a track, replace it, set what repeats and how loud it is, and see every galaxy, star and area where it plays. In Galaxy 2 also add tracks and choose which one each galaxy and each star plays |
 | **Sounds** | Every sound effect: listen to its recordings, replace them, set what repeats and how loud it is |
-| **Objects** | Which sound an object makes, and when, on the timeline of its animations |
+| **Objects** | Which sound an object makes, and when, on the timeline of its animations: drag it, make it shorter or longer at its ends, duplicate, copy and paste, also into another object |
 | **Musical effects** | The notes that Launch Stars, flip panels and coins play over the music |
 | **Wii Remote** | The sounds of its small speaker |
+
+Drag the white line on the wave to listen from any point, or type the time. **Save as…** writes a track or a recording as WAV, FLAC, AIFF, MP3, M4A, OGG or BRSTM, and music also as the game's own AST.
 
 Drop a sound file on what it replaces. Tracks that the game plays note by note, without an audio file, can be chosen for a galaxy but not edited.
 
@@ -538,6 +546,6 @@ This editor owes much to the people who studied these games:
 - [Kamek](https://github.com/Treeki/Kamek), the linker
 - [Galaxy Level Engine](https://github.com/SuperHackio/GalaxyLevelEngine) by SuperHackio. It is downloaded only if you ask for it
 
-The licences of the included libraries are in `dist/licenses` and in the executable.
+MP3 files are made by [lamejs](https://github.com/zhuker/lamejs) (the package [@breezystack/lamejs](https://www.npmjs.com/package/@breezystack/lamejs)), a version of the LAME encoder in JavaScript, under the GNU LGPL 3.0. The licences of the included libraries are in `dist/licenses` and in the executable.
 
 The editor is released under the [MIT license](LICENSE). It is not made or endorsed by Nintendo. Super Mario Galaxy and its characters belong to Nintendo.

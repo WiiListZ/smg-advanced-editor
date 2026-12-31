@@ -100,7 +100,7 @@ export async function listen(id: string) {
   const m = media?.music, key = `track:${m?.streamOf(id)?.name || id}`; if (player.id === key) { player.toggle(); return; }
   try { const f = await m?.file(id); if (!f) { toast("This track has no audio file", { description: "The game plays it note by note with its own instruments." }); return; } player.openAST(key, trackTitle(id), f.data); player.play(); } catch (e) { ed.fail("The track cannot be played", e); }
 }
-const AUDIO_FILES = [{ name: "Audio", extensions: ["wav", "mp3", "ogg", "flac", "m4a", "aac", "opus", "ast"] }];
+const AUDIO_FILES = [{ name: "Audio", extensions: ["wav", "mp3", "ogg", "flac", "m4a", "aac", "opus", "aiff", "aif", "ast", "brstm"] }];
 /** song: its beat and its chords, when they were asked for and found. */
 export interface MadeTrack { data: Uint8Array; title: string; song?: any }
 /** Asks for an audio file and how it repeats, and gives it back in the form of the game, without writing anything. track: the one it will take the place of. */

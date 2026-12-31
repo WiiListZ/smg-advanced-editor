@@ -1,7 +1,7 @@
 // The cameras of every zone in a list with small pictures, and all the values of one. Moving it happens in the
 // 3D view and in the bar under it (CameraBar).
 import * as React from "react";
-import { Box, Camera, ChevronRight, Clapperboard, Copy, Plus, Search, Trash2, Video } from "lucide-react";
+import { Box, Camera, ChevronRight, Copy, Plus, Search, Trash2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/ui/select-box";
@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Separator } from "@/components/ui/separator";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { IntroPanel } from "./IntroPanel";
+import { CanmList } from "./CanmList";
 import { intro, useIntro } from "@/app/intro";
 import { cn } from "@/lib/utils";
 import { ed, useEditor } from "@/app/editor";
@@ -21,14 +22,14 @@ import { TypeSketch } from "./camera-dials";
 import { zoneTitle } from "../../../js/core/names.js";
 
 const DEG = 180 / Math.PI;
-/** The intro of the star, or the cameras used while playing. */
+/** The intro of the star, the cameras used while playing, or every camera file of the game. */
 export function CamerasPanel() {
   useIntro();
   const custom = !!intro.custom;
   return (
     <div className="flex h-full flex-col">
-      {!custom && <div className="shrink-0 border-b p-2"><ToggleGroup type="single" value={ed.cameraTab} onValueChange={(v) => { if (!v) return; ed.cameraTab = v as any; ed.inspecting = null; ed.notify(); }} className="w-full gap-0.5 rounded-md border bg-muted/40 p-0.5"><ToggleGroupItem value="intro" className="h-7 flex-1 gap-1.5 text-xs" data-camera-tab="intro"><Clapperboard className="size-3.5" />Intro</ToggleGroupItem><ToggleGroupItem value="play" className="h-7 flex-1 gap-1.5 text-xs" data-camera-tab="play"><Video className="size-3.5" />While playing</ToggleGroupItem></ToggleGroup></div>}
-      <div className="min-h-0 flex-1">{custom || (ed.cameraTab === "intro" && ed.stage.scenarios?.rows.length) ? <IntroPanel /> : <PlayCameras />}</div>
+      {!custom && <div className="shrink-0 border-b p-2"><ToggleGroup type="single" value={ed.cameraTab} onValueChange={(v) => { if (!v) return; ed.cameraTab = v as any; ed.inspecting = null; ed.notify(); }} className="w-full gap-0.5 rounded-md border bg-muted/40 p-0.5"><ToggleGroupItem value="intro" className="h-7 flex-1 gap-1.5 text-xs" data-camera-tab="intro">Intro</ToggleGroupItem><ToggleGroupItem value="play" className="h-7 flex-1 gap-1.5 text-xs" data-camera-tab="play">While playing</ToggleGroupItem><ToggleGroupItem value="files" className="h-7 flex-1 gap-1.5 text-xs" title="Every camera file (.canm) of the game" data-camera-tab="files">CANM files</ToggleGroupItem></ToggleGroup></div>}
+      <div className="min-h-0 flex-1">{custom || (ed.cameraTab === "intro" && ed.stage.scenarios?.rows.length) ? <IntroPanel /> : ed.cameraTab === "files" ? <CanmList /> : <PlayCameras />}</div>
     </div>
   );
 }

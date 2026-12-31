@@ -93,7 +93,8 @@ export const STORY = [
         ['Click the line in the middle and drag the picture again.', 'That makes another keyframe. The key `K` makes one that changes nothing yet.'],
         ['Drag a diamond to another time; click it and press `Delete` to take it away.', 'The list beside the line says how the camera passes it: smooth, straight, or with a stop.'],
         ['Or take one of the **Ready moves**.', 'Closer, away, round to the left or right, up, or past. Its keyframes can be changed like your own.'],
-        ['Flights of the game work in the same way.', 'Go to a moment and drag the picture. The globe at the end of the line opens the flight in the 3D view, where its path is seen too.'],
+        ['Flights of the game work in the same way, also while the galaxy of the scene is not open.', 'They are camera files (CANM) kept with a boss or a character, and their name is on the right. Go to a moment and drag the picture, or drag a diamond on the line **Shots**.'],
+        ['On the right, under **Camera keyframes**, type the numbers of a keyframe.', 'Its time, where the camera is, what it looks at, roll and zoom. The buttons beside the name save the file on your PC, put another one in its place, or open the flight in the 3D view, where its path is seen too.'],
       ] },
       { title: 'Say what happens', steps: [
         ['Press **Add**, or the key `A`.', 'Somebody talks, plays an animation, changes place, appears or disappears; music, a sound, a fade; more time. It happens at the playhead.'],
@@ -198,11 +199,19 @@ export const STORY = [
         ['Press **Replace…** and choose a song: MP3, OGG, WAV or another common kind.', 'The window says which galaxies play this track: all of them will play yours.'],
         ['For one galaxy only, choose for it a track nobody else needs, then replace that one.', 'In **Galaxy settings** the track of a galaxy can be any of the game.'],
       ] },
+      { title: 'Listen from where you want', steps: [
+        ['Hold the left button on the wave and move the white line.', '**Play** begins there. If it is playing, it goes on from where you let go.'],
+        ['Or type the time in the box beside **Stop**, such as `1:05.5`.', '**Stop** goes back to that point; pressed again, to the beginning. `Left` and `Right` move the line by one second.'],
+      ] },
       { title: 'The repeat', steps: [
         ['Play the track and press **Repeat from here** where the repeat begins, **Repeat to here** where it ends.', 'Or the keys `I` and `O`, also while it plays. What stands before the blue part is an opening and is heard once.'],
-        ['Drag the edges of the blue part to correct it.', 'It is the same part, in the drawing of the sound.'],
+        ['Drag the edges of the blue part to correct it.', 'It is the same part, in the drawing of the sound. Each edge has a small handle at the bottom, for when the white line stands on it.'],
         ['Press **Hear the join**.', 'It plays the last three seconds and goes back. Move the edges until you hear nothing strange.'],
         ['For exact places type the seconds.', 'Whole bars make the best joins.'],
+      ] },
+      { title: 'Take it out', steps: [
+        ['Press **Save as…** and choose a format.', 'WAV, FLAC and AIFF lose nothing; MP3, M4A and OGG are smaller. BRSTM is for other Wii games, AST is the file of this one.'],
+        ['To work on it elsewhere and put it back, take WAV or FLAC.', 'They keep what repeats, and the editor finds it again when you bring the file in. OGG, BRSTM and AST do too.'],
       ] },
       { title: 'Let the stars follow it', text: 'The notes of Launch Stars, coins and flip panels go with the chords of the music. The game reads them from two small files beside the audio, and the editor writes those of your song.', steps: [
         ['Leave **Find them** on when you put the song in.', 'The editor listens to it. Afterwards the page of the track says what it found: how many beats a minute, the key, how many chords.'],
@@ -230,6 +239,7 @@ export const STORY = [
       ['Press **Replace…** to use one of yours.', 'About the same length is safest: these are kept in the memory of the console.'],
       ['Open a recording to set what repeats: **Repeats**, then **Repeat from here** and **Repeat to here**.', 'A sound that repeats goes on until the game stops it: an engine, a flame, a held note. Without it the recording is heard once.'],
       ['Set how loud the game plays it with **Volume**.', 'It counts wherever the sound is used.'],
+      ['The button with the arrow beside **Replace…** saves the recording.', 'As WAV, FLAC, AIFF, MP3, M4A, OGG or BRSTM.'],
       ['Press **Use it** to copy the name of the sound.', 'Paste it in a text (**Play a sound**), in a cutscene{2|, in a sound object or in a script}{1| or in a sound object}.'],
       ['**Original sound** brings the old one back.', ''],
     ] }, { title: 'The speaker of the Wii Remote', steps: [
@@ -269,20 +279,27 @@ export const STORY = [
     parts: [
       { title: 'Find them', steps: [
         ['Click the object in the 3D view and press **Sounds** in the Inspector.', 'Or open **Tools** › **Audio** and choose **Objects**, where they are all listed.'],
-        ['Choose an animation and press `Space`.', 'The model moves and its sounds are heard. Each one is a mark on the line below.'],
+        ['Choose an animation and press `Space`.', 'The model moves and its sounds are heard. Each one is a bar on the line below: yellow lasts as long as its recording, blue is held for a time of its own.'],
       ] },
       { title: 'Change them', steps: [
-        ['Drag a mark along the line.', 'A step should be heard when the foot touches the ground.'],
+        ['Drag a bar along the line.', 'It is heard at another moment and lasts as long as before. A step should be heard when the foot touches the ground.'],
+        ['Drag one of the two ends of a bar.', 'The sound gets shorter or longer. A yellow one turns blue: the game cuts it there, or starts its recording again until the end of the bar. The thin lines are where it starts again.'],
+        ['To have the whole recording once, drag the end back to where it ends by itself.', 'The bar catches there and is yellow again. `,` and `.` move the end by one frame.'],
         ['Press **Choose another…** for a different sound.', 'Any effect of the game, or one you have replaced with a file of yours.'],
-        ['Press **Add a sound**.', 'With an animation, with an action of the object, or when its program asks for it by name.'],
+        ['Put the white line where you want a sound and press `A`.', 'The list begins with the sounds the object has already. **Add a sound** can also put it on an action of the object, or on a name its program asks for.'],
         ['Set **Where it comes from**.', 'From the object it grows as the camera comes near; everywhere it is always as loud.'],
-        ['**Goes on** is for sounds that repeat, such as an engine.', 'Their recording has to be made for it: those with LV in their name are.'],
+        ['For an engine or the wind choose a sound with LV in its name.', 'Its recording is made to go on, and repeats without a gap. Others can be heard starting again.'],
+      ] },
+      { title: 'Copy them', steps: [
+        ['Choose a bar and press `Ctrl+D`.', 'There is another one right after it.'],
+        ['Press `Ctrl+C`, go somewhere else and press `Ctrl+V`.', 'It is pasted at the white line, also in another animation or in another object, as loud and as high as it was.'],
+        ['Press `Delete` to take the chosen one away.', 'The buttons over the line and the right mouse button do the same things.'],
       ] },
       { title: 'Only for one object', steps: [
         ['Press **Make unique…**.', 'All the objects with the same name share their sounds. This gives the one you selected a model and sounds of its own.'],
       ] },
     ],
-    tips: ['**Original** puts the sounds of the game back for this object.', '@1 This game has no list for actions and calls: only the sounds of animations can change.'],
+    tips: ['**Original** puts the sounds of the game back for this object.', 'With the keys: `Up` and `Down` choose a sound, `Ctrl+Left` and `Ctrl+Right` move it by one frame, `,` and `.` make it shorter and longer. `Shift` does ten frames.', '@1 This game has no list for actions and calls: only the sounds of animations can change.'],
     problems: [['The sound is not heard in the game', 'Some recordings are there only in the galaxies that use them; the window says so under the sound. Choose another one.'], ['It is heard too often', 'The animation goes round. Take one that is played once, or put the sound on an action.']],
     next: ['sounds', 'unique'],
   },

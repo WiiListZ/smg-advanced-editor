@@ -13,6 +13,7 @@ import { Empty, sizeText, useJob } from "@/app/common";
 import { useActivityNote } from "@/app/discord-activity";
 import { dialogs } from "@/app/dialogs-store";
 import { openGalaxy } from "@/app/windows";
+import { openCameraFile } from "@/app/canm-list";
 import { needMod, toCanvas } from "@/app/media";
 import { player, usePlayer } from "@/app/player";
 import { VirtualRows } from "@/app/virtual-rows";
@@ -85,7 +86,7 @@ function DiscTree({ files, now, onChoose }: { files: any[]; now: string | null; 
 function editorOf(path: string, inner: string | null): [string, () => void] | null {
   const kind = kindOfFile(inner || path).id, name = base(path).replace(/\.arc$/i, ""), model = /^ObjectData\//i.test(path);
   if (inner) {
-    if (kind === "table") return ["Open in Tables", () => ed.openTable(path, inner)];
+    if (kind === "table") return ["Open in Tables", () => ed.openTable(path, inner)]; if (kind === "camera") return ["Open in the camera editor", () => void openCameraFile(path, inner)];
     if (kind === "surfaces" || kind === "collision" || ["model", "bones", "look", "swap", "colour", "shown"].includes(kind)) return model && inner ? ["Open in Models", () => ed.openModel(name)] : null;
     if (kind === "text" || kind === "flow") return ["Open in Dialogue", () => ed.openText(path)];
   }

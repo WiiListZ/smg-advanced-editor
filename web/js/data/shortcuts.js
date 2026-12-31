@@ -83,12 +83,12 @@ export const SHORTCUT_GROUPS = [
     { keys: ', / .', action: 'One frame back or on' },
     { keys: 'Esc', action: 'Back to the window' },
   ] },
-  { title: 'Intro of a star', items: [
+  { title: 'Intro of a star and camera files', items: [
     { keys: 'K', action: 'Keyframe from the current view' },
     { keys: ', / .', action: 'Previous or next keyframe' },
     { keys: 'Delete', action: 'Delete the keyframe' },
     { keys: 'Space', action: 'Play and stop' },
-    { keys: 'Esc', action: 'Close the timeline' },
+    { keys: 'Esc', action: 'Close the timeline, or go back to the list or to the cutscene' },
   ] },
   { title: 'Cameras while playing', items: [
     { keys: ', / .', action: 'Previous or next camera' },
@@ -131,7 +131,22 @@ export const SHORTCUT_GROUPS = [
   { title: 'Music and sounds', items: [
     { keys: 'Space', action: 'Play and pause' },
     { keys: 'I / O', action: 'Repeat from here, repeat to here' },
-    { keys: 'Click on the wave', action: 'Go there; the edges of the blue part can be dragged' },
+    { keys: 'Drag on the wave', action: 'Put the white line there: Play begins from it. The edges of the blue part can be dragged too' },
+    { keys: 'Left / Right', action: 'Move the line by one second; with Shift ten' },
+    { keys: 'Home', action: 'The line at the beginning' },
+  ] },
+  { title: 'Sounds of an object', items: [
+    { keys: 'Space', action: 'Play the animation with its sounds, and pause' },
+    { keys: 'Left / Right', action: 'One frame; with Shift ten' },
+    { keys: 'Home / End', action: 'Start or end of the animation' },
+    { keys: 'Up / Down', action: 'The sound before or after' },
+    { keys: 'Drag a sound', action: 'Move it; its two ends make it shorter or longer' },
+    { keys: 'Ctrl+Left / Ctrl+Right', action: 'Move the chosen sound by one frame; with Shift ten' },
+    { keys: ', / .', action: 'The sound ends one frame before or after; with Shift ten' },
+    { keys: 'A', action: 'Add a sound where the white line is' },
+    { keys: 'Ctrl+D', action: 'Duplicate the sound' },
+    { keys: 'Ctrl+C / Ctrl+X / Ctrl+V', action: 'Copy, cut and paste, also in another animation or object' },
+    { keys: 'Delete / Backspace', action: 'Delete the sound' },
   ] },
   { title: 'Beat and chords of a track', items: [
     { keys: 'Space', action: 'Listen and stop' },

@@ -2,7 +2,7 @@
 // moves by itself, and the keyframes of one that moves. Everything ends in the tables and files the game reads.
 import * as THREE from "three";
 import { toast } from "sonner";
-import { aimCamera, canMove, retype, worldToLocalPose } from "../../js/core/cameras.js";
+import { aimCamera, canMove, retype, viewOf, worldToLocalPose } from "../../js/core/cameras.js";
 import { MOVES, glideIn, glideOut, newShot, setGlideIn, stillCamera } from "../../js/core/cutscene-shots.js";
 import * as S from "../../js/core/shots.js";
 import { takesPart } from "../../js/core/scene-repairs.js";
@@ -43,7 +43,7 @@ export const picked: { key: any } = { key: null };
 /** The archive a file of keyframes is in, once it is open for changes. */
 const docOf = (f: { path: string }): any => { const d = ed.game.docs.get(f.path.toLowerCase()) as any; return d?.files ? d : null; };
 /** Opens it ahead, so that the first pull is written at once. */
-export function ready(f: Flight | null | undefined) { if (f && s.inOpenGalaxy && !docOf(f)) void ed.game.archive(f.path).then(() => s.bump()).catch(() => {}); }
+export function ready(f: Flight | null | undefined) { if (f && !docOf(f)) void ed.game.archive(f.path).then(() => s.bump()).catch(() => {}); }
 function write(f: Flight, keys: any, label: string, key?: string, then?: () => void) {
   const doc = docOf(f), put = (d: any) => { const data = keysFile(keys); s.edit(label, () => d.setFile(f.file, data), key, [d]); then?.(); s.bump(); }; if (doc) put(doc); else void ed.game.archive(f.path).then((d: any) => d && put(d)).catch((e: any) => ed.fail("The camera could not be changed", e));
 }
@@ -58,6 +58,10 @@ const change = (label: string, fn: (k: any, at: any) => number | void, n = -1, k
 /** A keyframe at the playhead that changes nothing yet. */
 export function addKey() { const f = s.flightAt(s.head); if (!f || keyHere(f)) return; s.stop(); const t = Math.round(s.head) - f.start; change("Add a keyframe", (k) => { if (t > k.frames - 1) { k.frames = t + 1; S.setKey(k, t, S.poseAt(k, t), 0); } else S.splitKey(k, t); }); }
 export const moveKeyTo = (n: number, t: number) => change("Move a keyframe", (k, at) => S.moveKey(k, at.shot, at.key, t), n);
+/** The numbers of a keyframe, as the level sees them: [camera x y z, looks at x y z, roll, zoom]. */
+export const setKeyPose = (n: number, pose: number[], key?: string) => { const inv = s.flightAt(s.head)?.inv || null; change("Change a keyframe", (k, at) => { S.setKey(k, at.t, worldToLocalPose(viewOf(pose), inv), 0); }, n, key); };
+/** Another file takes the place of the one a camera follows. */
+export function useFile(f: Flight, data: Uint8Array) { void ed.game.archive(f.path).then((d: any) => { s.stop(); s.edit("Another camera file", () => d.setFile(f.file, data), undefined, [d]); s.bump(); }).catch((e: any) => ed.fail("The camera could not be changed", e)); }
 export const setKeyStyle = (n: number, style: string) => change("How the camera passes a keyframe", (k, at) => { S.setStyle(k, at.shot, at.key, style); }, n);
 export function deleteKey(n: number) { const f = s.flightAt(s.head); if (!f) return; if ((S.keyList(f.keys) as any[]).length < 2) { toast("One keyframe has to stay", { description: "Choose \"Stands still\" for a camera that does not move." }); return; } change("Delete a keyframe", (k, at) => { S.removeKey(k, at.shot, at.key); }, n); }
 /** The whole flight in the time of the shot. */
@@ -108,7 +112,7 @@ async function keeper(row: any): Promise<{ jp: string; castId: number; doc: any 
 const clear = (v: any) => { const way = v.eye.clone().sub(v.target), far = way.length(), least = Math.min(far, reach(v.target, way.normalize(), far)); return least < far ? { ...v, eye: v.target.clone().addScaledVector(way, least) } : v; };
 /** The camera moves during the shot. how: one of the ready ways, or null to do it by hand: then it has a keyframe at both ends and the playhead waits at the last one. One step to undo. */
 export async function makeMove(how: string | null = null) {
-  if (!s.inOpenGalaxy) return; s.stop(); const views = (v: any): any[] => (how ? ((MOVES as any)[how][1](v) as any[]).map((x, i) => (i ? clear(x) : x)) : [v, v]), history = ed.game.history, from = history.top; let c = shotNow();
+  if (!s.inOpenGalaxy && !s.flightAt(s.head)) return; s.stop(); const views = (v: any): any[] => (how ? ((MOVES as any)[how][1](v) as any[]).map((x, i) => (i ? clear(x) : x)) : [v, v]), history = ed.game.history, from = history.top; let c = shotNow();
   if (c?.flight) { const f = c.flight, first = s.shotAt(f.start).view; if (!how || !first) return; write(f, S.newFlight(views(first).map((v) => worldToLocalPose(v, f.inv)), f.keys.frames), "A ready move", undefined, () => { s.seek(f.start); s.playTo(c!.end); }); return; } if (c?.film || c?.way === "moves") return;
   if (!c?.row) { const v = s.framing || s.seen(s.head).view; if (!v || !setShot(v, { fresh: true })) return; c = shotNow(); if (!c?.row) return; }
   const row = c.row, start = c.start, long = Math.max(2, c.end - c.start), arrived = Math.min(c.end - 1, start + glideIn(row, c.cam)), view = s.shotAt(Math.max(s.head, arrived)).view || s.seen(s.head).view, kept = view && (await keeper(row)); if (!kept || !view) { if (history.top !== from) history.fold(from, "New shot"); return; }

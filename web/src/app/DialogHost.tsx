@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ed } from "./editor";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -94,6 +95,8 @@ const WINDOWS: Record<string, { size: string; bare?: boolean; body: (props: any)
   objectDatabase: { size: "flex h-[min(880px,94vh)] max-w-[min(1240px,96vw)] flex-col overflow-hidden", body: (p) => <ObjectDatabase {...p} /> },
   importModel: { size: "flex h-[min(860px,94vh)] max-w-[min(1160px,96vw)] flex-col overflow-hidden", body: (p) => <ImportModelDialog {...p} /> },
 };
+/** Windows that change the game while they are open, as the tools do: leaving one asks about what was changed in it. */
+const EDITORS = new Set(["textures", "collision", "galaxyPicture", "song", "galaxySettings", "ghosts", "objectSounds"]);
 export function DialogHost() { return <>{useDialogStack().map((d) => <OneDialog key={d.id} entry={d} />)}</>; }
 
 class Boundary extends React.Component<{ close: () => void; children: React.ReactNode }, { error: Error | null }> {
@@ -106,8 +109,9 @@ class Boundary extends React.Component<{ close: () => void; children: React.Reac
   }
 }
 function OneDialog({ entry }: { entry: DialogEntry }) {
-  // A dialog can ask before it closes: it puts a question into `guard`.
-  const close = (v: any = null) => dialogs.close(entry.id, v), p = entry.props, guard = entry.guard, leave = () => { if (guard.current) void guard.current().then((ok) => { if (ok) close(); }); else close(); };
+  // A dialog can ask before it closes: it puts a question into `guard`. An editor that closes by itself, to go on somewhere else, gives a value.
+  const works = EDITORS.has(entry.kind), mark = React.useRef<any>(null); if (works) mark.current ??= ed.markWork();
+  const shut = (v: any = null) => dialogs.close(entry.id, v), p = entry.props, guard = entry.guard, leave = async () => { if (guard.current && !(await guard.current())) return; if (!works || await ed.mayLeaveSince(mark.current)) shut(); }, close = works ? (v?: any) => (v ? shut(v) : void leave()) : shut;
   if (entry.kind === "confirm" || entry.kind === "alert") return (
     <AlertDialog open={!entry.closing} onOpenChange={(o) => !o && close(false)}>
       <AlertDialogContent>
@@ -121,7 +125,7 @@ function OneDialog({ entry }: { entry: DialogEntry }) {
     </AlertDialog>
   );
   const w = WINDOWS[entry.kind]; if (!w) return null;
-  return <Dialog open={!entry.closing} onOpenChange={(o) => !o && leave()}><DialogContent className={w.size} hideClose={w.bare} aria-describedby={undefined}><Boundary close={close}>{w.body({ ...p, close, guard })}</Boundary></DialogContent></Dialog>;
+  return <Dialog open={!entry.closing} onOpenChange={(o) => { if (!o) void leave(); }}><DialogContent className={w.size} hideClose={w.bare} aria-describedby={undefined}><Boundary close={close}>{w.body({ ...p, close, guard })}</Boundary></DialogContent></Dialog>;
 }
 function FormDialog({ close, ...opts }: FormOptions & { close: (v: any) => void }) {
   const [values, setValues] = React.useState<Record<string, any>>(() => Object.fromEntries(opts.fields.map((f) => [f.key, f.value])));

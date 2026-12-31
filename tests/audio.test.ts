@@ -51,6 +51,20 @@ test("a copy of an object keeps its sounds, as long as the game has room for its
   // Walker and Other are two names more than those of the effects.
   const full = await new ObjectSounds(await open(disk(objects(Array.from({ length: MOST_NAMES - 2 }, (_, i) => `Effect${i}`)))), sounds as any).load(); expect([full.room, full.fits("Newcomer"), full.fits("Walker"), full.fits("effect7")]).toEqual([0, false, true, true]); expect(full.copyFor("Walker", "Newcomer")!.full).toBe(true); expect(() => full.addRow("Newcomer", { trigger: "Wait", effect: "SE_STEP" } as any)).toThrow();
 });
+test("a sound is copied into another animation and into another object, with all it had", async () => {
+  const g = await open(disk({ ...objects(), "ObjectData/Other.arc": arc("Other", { "Other.bdl": Uint8Array.of(1), "Jump.bck": Uint8Array.of(4) }) })), os = await new ObjectSounds(g, sounds as any).load(), doc = await os.archive("Walker"), other = await os.archive("Other"), [step, hit, wind] = os.of("Walker", doc);
+  os.changeRow(step.row, { JointName: "Foot", SoundType: 2, VolumeChangeArg1: 5 }, "Change"); const c = os.copyOf("Walker", os.of("Walker", doc)[0]); os.changeRow(step.row, { SoundType: 0 }, "Change");
+  // In the table: beside the others of the object, and without the part of a model that the other one does not have.
+  expect(os.paste("Walker", doc, c, { when: "animation", trigger: "Run", start: 8.6 })).toBe("row:2"); expect(os.rowsOf("Walker")[2]).toMatchObject({ TriggerName: "Run", SoundLabel: "SE_STEP", StartFrame: 9, EndFrame: -1, SoundType: 2, JointName: "Foot" });
+  expect(os.paste("Other", other, c, { trigger: "Jump" })).toBe("row:1"); expect(os.rowsOf("Other")[1]).toMatchObject({ ObjName: "Other", TriggerName: "Jump", StartFrame: 3, SoundType: 2, JointName: "" }); expect(names(os)).toBe("Walker.Walk Walker.Hit Walker.Run Other.Wait Other.Jump");
+  // One that waits for an action goes with an animation when it is put on the line of time, and lasts until its end.
+  os.paste("Walker", doc, os.copyOf("Walker", hit), { when: "animation", trigger: "Walk", start: 4 }); expect(os.of("Walker", doc)[3]).toMatchObject({ when: "animation", trigger: "Walk", effect: "SE_WIND", goesOn: true, start: 4, end: null });
+  // Beside an animation: as long as before, in the order they are heard, and in one step.
+  const steps = g.history.undoStack.length, w = os.copyOf("Walker", wind); expect(os.paste("Walker", doc, w, { start: 2 }, "Duplicate a sound")).toBe("bas:walk.bas:0"); expect(os.of("Walker", doc).filter((s: any) => s.bas).map((s: any) => [s.start, s.end])).toEqual([[2, 12], [10, 20]]); expect(g.history.undoStack.length).toBe(steps + 1);
+  os.paste("Other", other, w, { trigger: "Jump", start: 1 }); expect(os.of("Other", other).filter((s: any) => s.bas).map((s: any) => [s.trigger, s.effect, s.start, s.end])).toEqual([["Jump", "SE_WIND", 1, 11]]); g.history.undo(); g.history.undo(); expect(doc.file("Walk.bas").data).toEqual(buildBAS([newBasSound(0x20002, 10, true, 20)]));
+  // An object that is not in the game's own archives can only have those of the table; a sound of another game has to be here too.
+  expect(os.paste("Program", null, w, { when: "asked", trigger: "Call" })).toBe("row:0"); expect(os.rowsOf("Program")[0]).toMatchObject({ TriggerType: -1, SoundType: 1, SoundLabel: "SE_WIND" }); expect(() => os.paste("Walker", doc, { ...w, game: "smg1", effect: "SE_GONE" })).toThrow();
+});
 test("a list of sounds of an animation is read as it was written", () => {
   const list = [{ ...newBasSound(0x20002, 12, true, 30), volume: 90, pitchBySpeed: -3, pan: 20, loops: 2 }, { ...newBasSound(0x20001, 4), pitch: 1.5 }], back = parseBAS(buildBAS(list as any)); expect(back.map((s) => [s.id, s.start, s.end, s.pitch])).toEqual([[0x20001, 4, 4, 1.5], [0x20002, 12, 30, 1]]); expect(back[1]).toMatchObject({ volume: 90, pitchBySpeed: -3, pan: 20, loops: 2 }); expect(back[1].flags & GOES_ON).toBe(GOES_ON); expect(() => parseBAS(Uint8Array.of(0, 9, 0, 0, 0, 0, 0, 0))).toThrow();
 });

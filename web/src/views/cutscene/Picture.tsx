@@ -21,7 +21,7 @@ import { ShotBar } from "./ShotBar";
 import { ShotPicker, doesOf } from "./Choose";
 import { saying } from "./words";
 
-export async function openGalaxy(name: string) { const was = scene.item; await ed.openStage(name); if (ed.stage?.name === name || ed.stage) { ed.setWorkspace("cutscenes"); if (scene.item !== was && was) await scene.open(was); scene.bump(); } }
+export async function openGalaxy(name: string) { const was = scene.item; await ed.openStage(name); if (ed.stage?.name === name || ed.stage) { ed.setWorkspace("cutscenes", { again: true }); if (scene.item !== was && was) await scene.open(was); scene.bump(); } }
 
 type Held = { mode: "person" | "orbit" | "slide" | "none"; x: number; y: number; moved: boolean; view: any; person?: Person; body?: Body; at?: { x: number; y: number }; to?: THREE.Matrix4 | null };
 /** The words of who talks now, in the balloon of the game. */
@@ -108,7 +108,7 @@ export function Picture() {
           )}
           <div className="absolute right-2 top-2 flex items-center gap-1.5">
             {view && !s.inOpenGalaxy && s.previewPending && <div className="pointer-events-none flex items-center gap-1 rounded bg-background/80 px-1.5 py-1 text-[11px] text-muted-foreground"><Loader2 className="size-3 animate-spin" />Loading models…</div>}
-            {view && other && <button type="button" className={chip} data-open-here onClick={() => void openGalaxy(other)}><Globe2 className="size-3" />Open the galaxy to change it</button>}
+            {view && other && <button type="button" className={chip} data-open-here onClick={() => void openGalaxy(other)}><Globe2 className="size-3" />{can === "flight" ? "Open the galaxy to change the rest" : "Open the galaxy to change it"}</button>}
             {view && s.inOpenGalaxy && !s.playing && <Popover open={picking} onOpenChange={(o) => { setPicking(o); if (!o) s.frameWith(null); }}><PopoverTrigger asChild><button type="button" className={chip} data-new-shot><Video className="size-3" />{near ? "Make a shot" : "New shot"}<ChevronDown className="size-3 opacity-60" /></button></PopoverTrigger><PopoverContent align="start" side="right" sideOffset={14} className="w-80 p-3"><ShotPicker fresh onDone={() => setPicking(false)} /></PopoverContent></Popover>}
           </div>
         </div>

@@ -17,6 +17,7 @@ import { colorOf, pathSelectColor } from '../data/colors.js';
 import { OWN } from '../data/own-objects.js';
 import { CollisionView } from './collision-view.js';
 import { Rig } from './rig.js';
+import { animationsOf } from './cutscene-stage.js';
 
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const DEG = Math.PI / 180, V = () => new THREE.Vector3();
@@ -42,7 +43,7 @@ export class Viewport extends EventTarget {
     // Materials of the game leave any alpha behind: without an alpha of its own, the picture covers what is under it.
     const canvas = document.createElement('canvas'), context = canvas.getContext('webgl2', { alpha: false, antialias: true, stencil: true, powerPreference: 'high-performance', preserveDrawingBuffer: still }) || undefined;
     this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance', preserveDrawingBuffer: still });
-    this.renderer.setPixelRatio(still ? 1 : Math.min(2, window.devicePixelRatio)); this.renderer.setClearColor(0x15171b);
+    this.renderer.debug.checkShaderErrors = !still; this.renderer.setPixelRatio(still ? 1 : Math.min(2, window.devicePixelRatio)); this.renderer.setClearColor(0x15171b);
     this.renderer.autoClear = false; this.renderer.debug.checkShaderErrors = !!globalThis.checkShaders; // asking for errors would wait for every shader
     this.cold = []; this.warming = new Set();
     this.canvas = this.renderer.domElement; this.canvas.tabIndex = 0; this.canvas.style.cssText = 'display:block;width:100%;height:100%;outline:none';
@@ -288,11 +289,16 @@ export class Viewport extends EventTarget {
     const list = this.cold; if (!list.length) return; this.cold = [];
     const job = this.prepare(list).then(() => { for (const m of list) m.userData.waiting = false; this.warming.delete(job); this.dirty = true; if (!this.warming.size) this.emit('drawable'); }); this.warming.add(job);
   }
+  /** Shaders take longest: of each one a material stays when its model is given up, and the next model alike finds the shader ready. */
+  keepPrograms(assets) {
+    const all = this.renderer.properties, kept = (this.kept ??= new Map());
+    for (const a of assets) for (const d of a.draws) { const p = all.get(d.material).currentProgram; if (!p || kept.has(p)) continue; for (const u of Object.values(d.material.uniforms)) if (u.value?.isTexture || (Array.isArray(u.value) && u.value.some((x) => x?.isTexture))) u.value = null; kept.set(p, d.material); d.material = { dispose() {} }; }
+  }
   /** Resolves when these meshes can be drawn without waiting for their shaders. */
   prepare(meshes) {
     // three's own compileAsync never ends when a material is given up meanwhile, for example by opening something else.
     let left; try { left = this.renderer.compile({ traverse: (fn) => meshes.forEach(fn), traverseVisible() {} }, this.camera, this.scene); } catch { return Promise.resolve(); } const all = this.renderer.properties, end = performance.now() + 15000;
-    return new Promise((done) => { const look = () => { for (const m of [...left]) { const p = all.get(m).currentProgram; if (!p || p.isReady()) left.delete(m); } if (left.size && performance.now() < end) setTimeout(look, 10); else done(); }; look(); });
+    return new Promise((done) => { const look = () => { for (const m of [...left]) { const p = all.get(m).currentProgram; if (!p || p.isReady()) left.delete(m); } if (left.size && performance.now() < end) setTimeout(look, this.still ? 4 : 10); else done(); }; look(); });
   }
   // Things without a model: a small marker in the colour of their kind.
   #marks(marks) {
@@ -751,11 +757,11 @@ export class Viewport extends EventTarget {
     for (const a of assets) { a.update(20); group.add(a.toGroup()); box.union(a.bounds); }
     await this.prepare(group.children.flatMap((g) => g.children)); scene.add(group); const s = box.getBoundingSphere(new THREE.Sphere()), r = Math.max(1, s.radius), dir = new THREE.Vector3(0.55, 0.42, 1).normalize();
     cam.near = r / 50; cam.far = r * 40; cam.position.copy(s.center).addScaledVector(dir, r / Math.sin(cam.fov * Math.PI / 360) * 0.92); cam.lookAt(s.center); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const { clientWidth, clientHeight } = this.container, R = this.renderer, color = R.getClearColor(new THREE.Color()), alpha = R.getClearAlpha();
-    R.setSize(w, h, false); R.setClearColor(0x1d1f23, 1); R.clear(); R.render(scene, cam);
+    const R = this.renderer, was = R.getSize(new THREE.Vector2()), color = R.getClearColor(new THREE.Color()), alpha = R.getClearAlpha();
+    if (was.x !== w || was.y !== h) R.setSize(w, h, false); R.setClearColor(0x1d1f23, 1); R.clear(); R.render(scene, cam);
     const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(this.canvas, 0, 0);
     const px = ctx.getImageData(0, 0, w, h).data; let drawn = 0; for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - 0x1d) + Math.abs(px[i + 1] - 0x1f) + Math.abs(px[i + 2] - 0x23) > 9) drawn++;
-    R.setClearColor(color, alpha); R.setSize(Math.max(1, clientWidth), Math.max(1, clientHeight), false); this.dirty = true;
+    R.setClearColor(color, alpha); this.dirty = true; // it keeps this size, for the next one
     return drawn > w * h * 0.002 ? c : null; // nothing to see: its model is only an effect or a helper
   }
 
@@ -868,13 +874,21 @@ export class Viewport extends EventTarget {
     this.emit('hover', h ? { entry: h.entry, point: h.point.toArray() } : null);
   }
 
+  /** A model plays one of its animations at the frame it is told instead of its usual ones. name null: as before again. Returns whether it has that animation. */
+  acts = new Map();
+  act(asset, name, frame = 0) {
+    const now = this.acts.get(asset); if (name === null) { if (now) { this.acts.delete(asset); asset.playIdle(); asset.update(this.time); this.dirty = true; } return !!now; }
+    if (now?.name !== name) { const files = animationsOf(asset.files).get(name)?.files; if (!files?.bck) return false; asset.playIdle(); for (const [kind, f] of Object.entries(files)) asset.play(kind, f, true); }
+    if (now?.name !== name || now.frame !== frame) { this.acts.set(asset, { name, frame }); asset.update(frame); this.dirty = true; } return true;
+  }
+
   // ---- Drawing ----------------------------------------------------------------------------------------------
   #frame() {
     const now = performance.now(), dt = Math.min(0.1, (now - this.clock) / 1000); this.clock = now;
     let animated = false;
     if (this.playing && !this.paused) {
       this.time += dt * 60;
-      for (const set of this.instanced.values()) if (set.list.length && set.asset.animated) { set.asset.update(this.time); this.dirty = true; animated = true; }
+      for (const set of this.instanced.values()) if (set.list.length && set.asset.animated) { set.asset.update(this.acts.get(set.asset)?.frame ?? this.time); this.dirty = true; animated = true; }
       if (this.holes.update(this.time)) this.dirty = true;
     }
     if (!this.paused) {

@@ -30,7 +30,7 @@ export function IntroTimeline() {
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); size.current = { y: e.clientY, h: shown }; }} onPointerMove={(e) => { const r = size.current; if (r) setHeight(r.now = clamp(r.h - (e.clientY - r.y))); }}
         onPointerUp={() => { const r = size.current; if (r?.now !== undefined) void ed.saveSettings({ introTimelineHeight: r.now }); size.current = null; setHeight(null); }} onDoubleClick={() => void ed.saveSettings({ introTimelineHeight: 118 })} />
       <div className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
-        {c && <Button size="sm" variant="secondary" className="mr-1 h-7 px-2 text-xs" title="Done editing this flight — return to Cutscenes (Esc)" onClick={() => intro.finishCustom(true)}><ArrowLeft />Back to Cutscenes</Button>}
+        {c && <Button size="sm" variant="secondary" className="mr-1 h-7 px-2 text-xs" title={`Done: back to ${c.back || "Cutscenes"} (Esc)`} onClick={() => intro.finishCustom(true)}><ArrowLeft />{`Back to ${c.back || "Cutscenes"}`}</Button>}
         <Small label="Previous keyframe (,)" disabled={!keys.some((k) => k.t < head - 1)} onClick={() => intro.step(-1)}><SkipBack /></Small>
         <Button size="icon-sm" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause (Space)" : "Play from the playhead (Space)"} disabled={!f} onClick={() => intro.toggle()}>{playing ? <Pause /> : <Play />}</Button>
         <Small label="Next keyframe (.)" disabled={!keys.some((k) => k.t > head + 1)} onClick={() => intro.step(1)}><SkipForward /></Small>

@@ -42,8 +42,8 @@ export function TitleBar() {
       <img src="icon.png" alt="" className="size-5 select-none" draggable={false} />
       <span className="ml-1 whitespace-nowrap text-[13px] font-semibold tracking-tight">SMG Advanced Editor</span>
       <span className="mr-2 text-[10px] text-muted-foreground">v{ed.info.version}</span>
-      {ed.workspace !== "home" && <TopButton icon={House} label="Home" onClick={() => ed.setWorkspace("home")} />}
-      {ed.stage && ed.workspace !== "level" && !ed.under.includes("level") && <TopButton icon={Globe2} label="Galaxy" onClick={() => ed.setWorkspace("level")} />}
+      {ed.workspace !== "home" && <TopButton icon={House} label="Home" onClick={() => void ed.goTo("home")} />}
+      {ed.stage && ed.workspace !== "level" && !ed.under.includes("level") && <TopButton icon={Globe2} label="Galaxy" onClick={() => void ed.goTo("level")} />}
       <Menubar className="h-8 border-0 bg-transparent p-0 shadow-none">
         <MenubarMenu><MenubarTrigger>File</MenubarTrigger><MenubarContent>
           <MenubarItem data-open-folder onSelect={() => void ed.openFolder()}>Open folder…<MenubarShortcut>Ctrl+O</MenubarShortcut></MenubarItem>
@@ -53,7 +53,7 @@ export function TitleBar() {
           <MenubarItem disabled={!ed.game} onSelect={() => void ed.save()}>Save<MenubarShortcut>Ctrl+S</MenubarShortcut></MenubarItem>
           <MenubarSeparator />
           <MenubarItem disabled={!ed.game} onSelect={() => void playInDolphin()}>Play in Dolphin<MenubarShortcut>F5</MenubarShortcut></MenubarItem>
-          <MenubarItem disabled={!ed.game} onSelect={() => ed.setWorkspace("mod")}>Your changes</MenubarItem>
+          <MenubarItem disabled={!ed.game} onSelect={() => void ed.goTo("mod")}>Your changes</MenubarItem>
           <MenubarItem data-menu-backups onSelect={() => void dialogs.open("backups")}>Backups…</MenubarItem>
           <MenubarItem disabled={!ed.base && !ed.mod} onSelect={() => void api.reveal(ed.inGame ? `${ed.base!.root}/files` : ed.mod?.path || ed.base!.root)}>{ed.modName ? "Show the folder of the mod" : "Show the folder of the game"}</MenubarItem>
           <MenubarSeparator />
@@ -93,7 +93,7 @@ export function TitleBar() {
           <MenubarItem onSelect={() => void copyCameraCoords("xyz")}>Copy camera X, Y, Z</MenubarItem>
           <MenubarItem onSelect={() => void screenshot()}>Save a picture of the view…</MenubarItem>
         </MenubarContent></MenubarMenu>
-        <MenubarMenu><MenubarTrigger>Tools</MenubarTrigger><MenubarContent>{toolsOf(ed.gameId).filter((w) => w.id !== "home").map((w) => <MenubarItem key={w.id} disabled={!ed.game && w.id !== "syati" || w.id === "level" && !stage} onSelect={() => ed.setWorkspace(w.id as Workspace)}><w.icon />{w.label}</MenubarItem>)}<MenubarSeparator />{ed.gameId === "smg1" && <MenubarItem data-menu-movies disabled={!ed.game} onSelect={() => showMovies()}><Film />Movies…</MenubarItem>}<MenubarItem disabled={!ed.game} onSelect={() => void dialogs.open("objectDatabase")}><BookOpenText />Object database…</MenubarItem></MenubarContent></MenubarMenu>
+        <MenubarMenu><MenubarTrigger>Tools</MenubarTrigger><MenubarContent>{toolsOf(ed.gameId).filter((w) => w.id !== "home").map((w) => <MenubarItem key={w.id} disabled={!ed.game && w.id !== "syati" || w.id === "level" && !stage} onSelect={() => void ed.goTo(w.id as Workspace)}><w.icon />{w.label}</MenubarItem>)}<MenubarSeparator />{ed.gameId === "smg1" && <MenubarItem data-menu-movies disabled={!ed.game} onSelect={() => showMovies()}><Film />Movies…</MenubarItem>}<MenubarItem disabled={!ed.game} onSelect={() => void dialogs.open("objectDatabase")}><BookOpenText />Object database…</MenubarItem></MenubarContent></MenubarMenu>
         <MenubarMenu><MenubarTrigger data-menu-mods>Mods</MenubarTrigger><MenubarContent>
           <MenubarItem disabled={!ed.base} onSelect={() => void newMod()}><PackagePlus />New mod…<MenubarShortcut>Ctrl+N</MenubarShortcut></MenubarItem>
           <MenubarItem data-menu-list onSelect={() => showMods()}><List />Your mods…</MenubarItem>
@@ -102,7 +102,7 @@ export function TitleBar() {
           <MenubarItem disabled={!ed.game} data-menu-export onSelect={() => void exportMod()}><Share />{ed.modName ? "Export the mod…" : "Share as a mod…"}</MenubarItem>
           {ed.modName && <MenubarItem onSelect={() => void modDetails(ed.mod!)}><Pencil />Name and details…</MenubarItem>}
           <MenubarItem onSelect={() => void dialogs.open("riivolution")}><FileCog />Riivolution menu…</MenubarItem>
-          {modToolsOf(ed.gameId).map((w) => <MenubarItem key={w.id} disabled={!ed.game && w.id !== "syati"} onSelect={() => ed.setWorkspace(w.id as Workspace)}><w.icon />{w.label}</MenubarItem>)}
+          {modToolsOf(ed.gameId).map((w) => <MenubarItem key={w.id} disabled={!ed.game && w.id !== "syati"} onSelect={() => void ed.goTo(w.id as Workspace)}><w.icon />{w.label}</MenubarItem>)}
           {!ed.solo && ed.modName && <><MenubarSeparator /><MenubarItem data-menu-close onSelect={() => void ed.closeMod()}><X />Close {ed.modName}</MenubarItem></>}
         </MenubarContent></MenubarMenu>
         <MenubarMenu><MenubarTrigger>Help</MenubarTrigger><MenubarContent>

@@ -23,7 +23,13 @@ export interface CustomFlight {
   matrix: THREE.Matrix4 | null;
   invMatrix: THREE.Matrix4 | null;
   initialFrame?: number;
-  restoreTab?: { levelTab: string; cameraTab: "intro" | "play" };
+  restoreTab?: { levelTab: string; cameraTab: "intro" | "play" | "files" };
+  /** Where its button goes back to: "Cutscenes" when it says nothing. */
+  back?: string;
+  /** The model that plays the animation of the same name while the camera flies. */
+  actor?: any;
+  /** What the flight is shown around, and what else it could be. null: Mario's start point. */
+  around?: { now: any; list: any[]; title: (e: any, i: number) => string; set: (e: any) => void };
   onChange?: () => void;
   onDone?: () => void;
 }
@@ -35,7 +41,7 @@ export function keysFile(f: any): Uint8Array { f.end = OURS; const data = S.flig
 class Intro {
   version = 0; #listeners = new Set<() => void>();
   subscribe = (fn: () => void) => { this.#listeners.add(fn); return () => { this.#listeners.delete(fn); }; };
-  bump() { this.version++; for (const fn of [...this.#listeners]) fn(); }
+  bump() { this.#act(); this.version++; for (const fn of [...this.#listeners]) fn(); }
 
   head = 0; playing = false; copied: Pose | null = null;
   /** The panel "Intro" is open: the 3D view belongs to it. */
@@ -68,7 +74,7 @@ class Intro {
   /** Opens a cutscene .canm camera flight in the 3D keyframe editor. */
   openCutsceneFlight(spec: CustomFlight) {
     this.stop();
-    const restoreTab = this.custom?.restoreTab || { levelTab: ed.levelTab, cameraTab: ed.cameraTab };
+    const restoreTab = spec.restoreTab || this.custom?.restoreTab || { levelTab: ed.levelTab, cameraTab: ed.cameraTab };
     this.custom = { ...spec, restoreTab };
     this.#seen = "";
     this.#temp = null;
@@ -79,6 +85,17 @@ class Intro {
     ed.setWorkspace("level");
     if (this.open) this.refresh();
     this.bump();
+  }
+  // The model the flight is about moves with it: a boss that arrives, a star that is taken.
+  #acting: any = null;
+  #act() {
+    const v = ed.viewport, a = (this.on && this.custom?.actor) || null; if (this.#acting && this.#acting !== a) { v?.act(this.#acting, null); this.#acting = null; }
+    if (a && v?.act(a, this.custom!.path.split("/").pop()!.replace(/\.\w+$/, "").toLowerCase(), this.head)) this.#acting = a;
+  }
+  /** Another camera file takes the place of this one. */
+  put(data: Uint8Array) {
+    const doc = this.doc, was = this.file(), star = this.star; if (!doc) return; this.stop(); this.#temp = null; const path = was?.path || this.custom?.path || (ed.game.id === "smg2" ? `camera/StartScenario${star}.canm` : `camera/startscenario${star}.canm`);
+    ed.edit("Another camera file", [doc], () => doc.setFile(path, data)); this.#data = data; this.head = 0; this.custom?.onChange?.(); this.show(true); this.draw(); this.bump();
   }
   /** Leaves cutscene .canm flight mode and optionally returns to Cutscenes. */
   finishCustom(goBack = true) {

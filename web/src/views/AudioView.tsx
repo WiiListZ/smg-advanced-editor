@@ -21,7 +21,8 @@ import { clock, player, usePlayer } from "@/app/player";
 import { VirtualRows } from "@/app/virtual-rows";
 import { ArpeggioDetail, ArpeggioList, scopeOf, useArpeggios } from "@/views/audio/Arpeggios";
 import { ObjectList, ObjectSounds, useObjectSounds } from "@/views/audio/ObjectSounds";
-import { dropped, fileName, Recording, saveFile } from "@/views/audio/Recording";
+import { dropped, Recording } from "@/views/audio/Recording";
+import { SaveAudio } from "@/views/audio/SaveAudio";
 import { SpeakerDetail, SpeakerList, useSpeaker } from "@/views/audio/Speaker";
 import { EffectList, useSounds, waveName } from "@/views/audio/sounds";
 import { RepeatRows, Transport } from "@/views/audio/Transport";
@@ -30,9 +31,9 @@ import { ownOf } from "../../js/core/galaxy-arpeggios.js";
 import { trackTitle } from "../../js/core/music.js";
 import { decodeAST, setLoop } from "../../js/formats/ast.js";
 import { forAudio } from "../../js/core/songs.js";
+import { saveBytes } from "@/app/save-audio";
 import { aboutAudio, editSong, failed, findSong, songText } from "@/app/songs";
 import { effectTitle } from "../../js/formats/sounds.js";
-import { buildWAV } from "../../js/formats/wav.js";
 
 // What is chosen stays while other sections are open.
 const memory = { tab: "music", track: null as string | null, effect: null as string | null, object: null as string | null, remote: null as string | null, arpeggio: "ME_MAGIC_L", scope: undefined as string | null | undefined, category: "", q: "" };
@@ -40,7 +41,7 @@ const memory = { tab: "music", track: null as string | null, effect: null as str
 // ---- Music
 const GROUPS: [string, (n: string) => boolean][] = [["Your own", (n) => /^(MBGM|STM)_OWN_/.test(n)], ["Galaxies", (n) => /GALAXY|SLIDER|GLIDER|TOMB/.test(n) && !/INTER|COMPLETE/.test(n)], ["Bosses", (n) => /BOSS|KOOPA/.test(n)], ["Maps and home", (n) => /WORLDMAP|SHIP|ASTRO|LIBRARY|TITLE|FILE_SELECT/.test(n)], ["Story", (n) => /PROLO|EPILOGUE|ENDING|STAFF|_EV_/.test(n)], ["Events and short tunes", () => true]];
 function TrackList({ now, onPick }: { now: string | null; onPick: (id: string) => void }) {
-  const m = useMedia(), [q, setQ] = React.useState(""), all = React.useMemo(() => (m?.music?.list() || []).map((t: any) => { const used = placesOf(m, t.id).length > 0, note = trackNote(m, t.id); return { ...t, title: used ? note : trackTitle(t.id), note: used ? trackTitle(t.id) : note, all: used ? trackNote(m, t.id, true) : "" }; }), [m, ed.game.history.version]);
+  const m = useMedia(), [q, setQ] = React.useState(""), all = React.useMemo(() => (m?.music?.list() || []).map((t: any) => { const places: any[] = placesOf(m, t.id), used = places.length > 0, note = trackNote(m, t.id); return { ...t, title: used ? note : trackTitle(t.id), note: used ? trackTitle(t.id) : note, all: used ? `${trackNote(m, t.id, true)} ${places.map((p) => p.stage).join(" ")}` : "" }; }), [m, ed.game.history.version]);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean), found = all.filter((t: any) => words.every((w) => `${t.title} ${t.note} ${t.all} ${t.id} ${t.stream?.file || ""}`.toLowerCase().includes(w)));
   const rows = React.useMemo(() => { const out: any[] = [], left = new Set(found); for (const [name, test] of GROUPS) { const mine = [...left].filter((t: any) => test(t.id)); if (!mine.length) continue; mine.forEach((t) => left.delete(t)); out.push({ head: name, count: mine.length }, ...mine); } return out; }, [all, q]);
   return (
@@ -66,8 +67,9 @@ function TrackDetail({ id }: { id: string }) {
   const job = useJob(async () => { const f = await music.file(id); if (!f) return null; const s = decodeAST(f.data); return { ...s, file: f }; }, [id, stream?.path]), a = job.value;
   // The samples are read again only when the audio itself changed, not its loop.
   const [live, setLive] = React.useState<any>(null); React.useEffect(() => { if (!a) { setLive(null); return; } const s = a.file.data === a.data ? a : decodeAST(a.file.data); if (live && live.pcm[0].length !== s.pcm[0].length && player.id === key) player.stop(); setLive({ ...s, file: a.file }); }, [a, version]);
-  const s = live, loop: [number, number] | null = s?.loop ? [s.loopStart, s.loopEnd] : null, edit = (l: [number, number] | null) => {
-    if (!needMod()) return; const song = music.beside.isOwn(id) ? forAudio(music.beside.read(id), aboutAudio({ pcm: s.pcm, rate: s.rate, loop: l })) : null;
+  // While an edge is dragged only the picture and the player follow; the file changes when it is let go.
+  const [drag, setDrag] = React.useState<{ of: any; loop: [number, number] | null } | null>(null), s = live, loop: [number, number] | null = drag && drag.of === s ? drag.loop : s?.loop ? [s.loopStart, s.loopEnd] : null, edit = (l: [number, number] | null, done?: boolean) => {
+    if (!done) { setDrag({ of: s, loop: l }); return; } if (!needMod()) { setDrag(null); return; } setDrag({ of: s, loop: l }); const song = music.beside.isOwn(id) ? forAudio(music.beside.read(id), aboutAudio({ pcm: s.pcm, rate: s.rate, loop: l })) : null;
     ed.game.history.join(() => { if (song) music.beside.write(id, song); ed.edit("Repeat of the music", [s.file], () => { s.file.data = setLoop(s.file.data, !!l, l?.[0] || 0, l?.[1] || 0); }, `loop:${id}`); });
   };
   React.useEffect(() => { dropped.audio = stream?.path ? (data) => { if (needMod()) void dialogs.open("audioImport", { data, track: id }); } : null; return () => { dropped.audio = null; }; }, [id]);
@@ -77,7 +79,7 @@ function TrackDetail({ id }: { id: string }) {
     <div className="flex h-full flex-col">
       <PanelHead icon={Music2} title={trackTitle(id)} type={stream?.file.split("/").pop()}>
         <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!stream?.path} onClick={() => void replaceAudio(id)}><FileAudio />Replace…</Button>
-        <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!s}><FileDown />Save as…</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => void saveFile(fileName(trackTitle(id)), "wav", "WAV audio", buildWAV({ pcm: s.pcm, rate: s.rate, loop }))}>WAV, for other programs</DropdownMenuItem><DropdownMenuItem onSelect={() => void saveFile(stream.file.split("/").pop().replace(/\.ast$/i, ""), "ast", "Music of the game", s.file.build())}>AST, as the game keeps it</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+        <SaveAudio sound={s && { name: trackTitle(id), pcm: s.pcm, rate: s.rate, loop }} more={[["AST", s && s.pcm.length > 2 ? "As this game keeps it, with all its layers" : "As this game keeps it", () => saveBytes(stream.file.split("/").pop().replace(/\.ast$/i, ""), "ast", "Music of the game", s.file.build())]]}><Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!s} data-save-track><FileDown />Save as…</Button></SaveAudio>
         {music.isOwn(id) ? <Button size="sm" variant="ghost" className="h-7 text-xs" data-delete-track onClick={() => void deleteTrack(id)}><Trash2 />Delete…</Button> : <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!replaced} onClick={() => void restoreAudio(id)}><RotateCcw />Original</Button>}
       </PanelHead>
       <div className="min-h-0 flex-1 overflow-y-auto p-4"><div className="mx-auto flex max-w-4xl flex-col gap-6">

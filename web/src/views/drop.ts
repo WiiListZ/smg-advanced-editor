@@ -12,7 +12,7 @@ import { importScripts } from "./code/ScriptFiles";
 import { pictureTarget } from "./models/Textures";
 import { takeIn } from "./mods/ImportMod";
 
-const SOUND = /\.(wav|mp3|ogg|flac|m4a|aac|opus|ast)$/i, PICTURE = /\.(png|jpe?g|webp|bmp|gif)$/i;
+const SOUND = /\.(wav|mp3|ogg|flac|m4a|aac|opus|aiff?|ast|brstm)$/i, PICTURE = /\.(png|jpe?g|webp|bmp|gif)$/i;
 /** An archive with scripts and nothing of a mod. */
 function onlyScripts(zip: Uint8Array) { const names: string[] = []; try { unzipSync(zip, { filter: (f) => { names.push(f.name); return false; } }); } catch { return false; } return names.some((n) => /\.lua$/i.test(n)) && !names.some((n) => /(^|\/)(mod\.json$|riivolution\/)|\.arc$/i.test(n)); }
 export function onDropFiles(e: DragEvent) {

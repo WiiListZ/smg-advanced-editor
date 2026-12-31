@@ -133,7 +133,7 @@ export function bringIn(item: any): Person | null { s.addActor(item); const jp =
 /** Chooses a new character from the catalogue, puts it in the level and comes back. */
 export async function placeSomebody() {
   if (!s.inOpenGalaxy) return; const o = await dialogs.open("addObject", { group: "people" }); if (!o) return; if (o.kind !== "object" || !japaneseOf(o.name)) { toast("Choose a character", { description: "Only objects the game has a name for can act in a cutscene." }); return; }
-  const id = s.entry.row.l_id; ed.zone = s.entry.zone.name; ed.setWorkspace("level"); void ed.startPlacing(o.kind, o.name, { ...o.values, DemoGroupId: id }, false, { hint: `Click where it stands in "${s.item.sheet}"`, then: () => { ed.setWorkspace("cutscenes"); s.bump(); const p = people().find((x) => x.object === o.name); if (p) s.selectWho(p.id); } });
+  const id = s.entry.row.l_id; ed.zone = s.entry.zone.name; ed.setWorkspace("level"); void ed.startPlacing(o.kind, o.name, { ...o.values, DemoGroupId: id }, false, { hint: `Click where it stands in "${s.item.sheet}"`, then: () => { ed.setWorkspace("cutscenes", { again: true }); s.bump(); const p = people().find((x) => x.object === o.name); if (p) s.selectWho(p.id); } });
 }
 /** Shows somebody trying an animation in the picture, or stops. */
 export function tryOn(p: Person | null, name = "") { const t = s.troupe; if (!t) return; const who = p && memberOf(p); t.trial = who && name ? { who, name: name.toLowerCase(), from: performance.now() } : null; s.watchTrial(); }
@@ -157,10 +157,11 @@ export function shotLike(row: any): { who?: string; size?: string; side?: string
 }
 export const shotsOf = () => s.cut.events("camera").filter((e: any) => e.part).sort((a: any, b: any) => a.start - b.start);
 /** Whether the camera seen at a frame can be moved in the picture: 'yes', 'flight' (it follows keyframes: they change), 'closed' (its galaxy is not open, or its keyframes cannot be read). */
-export function canFrame(frame = s.head): "yes" | "flight" | "closed" { if (!s.inOpenGalaxy) return "closed"; const c = s.shotAt(frame), e = c.event; return c.film || (e?.row.AnimCameraName && frame < e.start + e.length) ? (s.flightAt(frame) ? "flight" : "closed") : "yes"; }
+// The keyframes of a moving camera are in the archive of an object, so they can be changed without opening the galaxy.
+export function canFrame(frame = s.head): "yes" | "flight" | "closed" { if (!s.view) return "closed"; const c = s.shotAt(frame), e = c.event; return c.film || (e?.row.AnimCameraName && frame < e.start + e.length) ? (s.flightAt(frame) ? "flight" : "closed") : s.inOpenGalaxy ? "yes" : "closed"; }
 /** Gives a view to the shot at a frame, or makes a new shot there (fresh). One that moves gets a keyframe, and one that follows somebody goes on following. */
 export function setShot(view: any, { fresh = false, frame = s.head, key, of }: { fresh?: boolean; frame?: number; key?: string; of?: Person } = {}) {
-  if (!s.inOpenGalaxy) return null; const at = Math.round(frame); let ev = shotsOf().filter((e: any) => e.start <= at).at(-1) || null; if (!fresh && canFrame(at) === "flight") return setFlightKey(view, at, key) ? ev?.row || true : null;
+  const at = Math.round(frame); if (!s.inOpenGalaxy && (fresh || canFrame(at) !== "flight")) return null; let ev = shotsOf().filter((e: any) => e.start <= at).at(-1) || null; if (!fresh && canFrame(at) === "flight") return setFlightKey(view, at, key) ? ev?.row || true : null;
   if (ev && ((fresh && ev.start !== at) || ev.row.AnimCameraName)) ev = null;
   const own = ev && s.cameraOf(ev.row.PartName), zone = own?.zone || s.entry.zone, table = zone.cameras; if (!table) { toast.error("This zone has no table of cameras", { description: "Cameras can be added in the zones of the game that have one." }); return null; } const was = own?.row.camtype, zm = zoneMatrix(zone); let still = true;
   const row = s.edit(ev ? "Move the camera" : "New shot", () => {

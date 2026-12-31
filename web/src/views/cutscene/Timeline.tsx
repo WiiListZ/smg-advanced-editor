@@ -15,6 +15,16 @@ import { spaced } from "../../../js/core/names.js";
 import { Bar } from "./Bar";
 import { PersonPicture, lineActions } from "./Choose";
 import { TRACK, doing, saying } from "./words";
+import { keyHere, moveKeyTo, picked } from "@/app/shot-camera";
+import { keyList } from "../../../js/core/shots.js";
+
+/** The keyframes of a camera that moves, on its bar: a click goes there, dragging changes their time. from: where the bar begins. */
+function Keys({ from, px, onSelect }: { from: number; px: number; onSelect: () => void }) {
+  const s = useScene(), f = s.flightAt(from), press = React.useRef<{ n: number; x: number; t: number; to: number | null } | null>(null), [drag, setDrag] = React.useState<{ n: number; to: number } | null>(null); if (!f) return null; const here = keyHere(f), low = f.start - from;
+  const move = (e: React.PointerEvent) => { const p = press.current; if (!p || (p.to === null && Math.abs(e.clientX - p.x) < 4)) return; p.to = Math.max(0, Math.round(p.t + (e.clientX - p.x) / px)); setDrag({ n: p.n, to: p.to }); }, up = () => { const p = press.current; press.current = null; setDrag(null); if (p && p.to !== null) moveKeyTo(p.n, p.to); };
+  return <>{(keyList(f.keys) as any[]).map((k) => <button key={k.n} type="button" tabIndex={-1} data-line-key={k.n} aria-label={`Keyframe ${k.n + 1}`} title={`Keyframe ${k.n + 1}, ${seconds(f.start + Math.round(k.t))}. Drag it to another time; drag the picture to change what it shows.`} onPointerDown={(e) => { if (e.button) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); press.current = { n: k.n, x: e.clientX, t: k.t, to: null }; s.stop(); onSelect(); s.seek(f.start + Math.round(k.t)); picked.key = k.key; }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { press.current = null; setDrag(null); }}
+    className={cn("absolute bottom-[3px] z-10 -ml-[5px] size-2.5 rotate-45 cursor-grab border active:cursor-grabbing", here?.n === k.n ? "border-foreground bg-primary" : "border-foreground/80 bg-background hover:bg-accent")} style={{ left: (low + (drag?.n === k.n ? drag.to : k.t)) * px }} />)}</>;
+}
 
 const LABEL = 148, MIN_PX = 0.15, MAX_PX = 8;
 /** One line: what kind of things it holds, and whose they are. */
@@ -334,7 +344,7 @@ export function Timeline({ adding, setAdding }: { adding: boolean; setAdding: (v
                 <div
                   key={`film-${i}`}
                   data-game-camera
-                  title={`Built-in game camera: ${f.name}.canm (${f.source})\nDouble-click to edit its keyframes in 3D, or add a shot to use another one.`}
+                  title={`Camera of the game: ${f.name}.canm, in ${f.source}.arc\nDrag its keyframes here, or the picture to change what they show. A double click opens it in the 3D view.`}
                   onPointerDown={(ev) => { if (ev.button) return; ev.stopPropagation(); s.select(null); down(ev, { mode: "head", from: 0 }); }}
                   onDoubleClick={(ev) => { ev.stopPropagation(); void s.editBuiltInFlight(f, s.head); }}
                   onContextMenu={(ev) => {
@@ -343,11 +353,11 @@ export function Timeline({ adding, setAdding }: { adding: boolean; setAdding: (v
                       { label: "Cut to a new shot here", icon: Video, onSelect: () => cutHere(Math.round(s.head)) },
                     ]);
                   }}
-                  className="absolute flex h-[42px] cursor-pointer items-center gap-1.5 overflow-hidden rounded-[3px] border border-dashed border-[#ff6b6b]/45 bg-[#ff6b6b]/[0.07] px-1.5 text-left text-[10.5px] leading-none text-muted-foreground hover:border-[#ff6b6b]/70 hover:text-foreground"
+                  className="absolute flex h-[42px] cursor-pointer items-start gap-1.5 overflow-hidden rounded-[3px] border border-dashed border-[#ff6b6b]/45 bg-[#ff6b6b]/[0.07] px-1.5 pt-2 text-left text-[10.5px] leading-none text-muted-foreground hover:border-[#ff6b6b]/70 hover:text-foreground"
                   style={{ left: f.x, width: Math.max(8, f.w), top: 4 + f.lane * (tall + 4) }}
                 >
                   <Film className="size-3 shrink-0 text-[#ff6b6b]/75" />
-                  <span className="min-w-0 flex-1 truncate">Camera of the game: {spaced(f.name)}</span>
+                  <span className="min-w-0 flex-1 truncate pb-1">Camera of the game: {spaced(f.name)}</span><Keys from={f.start} px={px} onSelect={() => s.select(null)} />
                   {f.w > 130 && <span className="shrink-0 text-[9.5px] tabular-nums opacity-70">{seconds(f.len)}</span>}
                 </div>
               ))}
@@ -379,7 +389,7 @@ export function Timeline({ adding, setAdding }: { adding: boolean; setAdding: (v
                   style={{ left, width: Math.max(8, e.w), top: 4 + e.lane * (tall + 4), borderColor: on ? "var(--foreground)" : bad.has(e.row) ? undefined : `${T.color}66`, background: `color-mix(in srgb, ${T.color} ${on ? 38 : 20}%, var(--background))` }}
                 >
                   {kind === "camera" && e.w > 40 && <Small from={s.smallOf(e.row)} />}
-                  <span className="min-w-0 flex-1 truncate">{doing(kind, e.row)}</span>
+                  <span className={cn("min-w-0 flex-1 truncate", kind === "camera" && e.row.AnimCameraName && "-translate-y-2 py-1")}>{doing(kind, e.row)}</span>{kind === "camera" && e.row.AnimCameraName && <Keys from={e.start} px={px} onSelect={() => s.select(kind, e.row)} />}
                   {showDur && <span className="shrink-0 pr-1 text-[9.5px] tabular-nums text-foreground/65">{seconds(e.len)}</span>}
                   {e.canResize && e.w >= 16 && (
                     <span

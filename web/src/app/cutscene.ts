@@ -600,6 +600,8 @@ class Scene {
     const matrix = new THREE.Matrix4().extractRotation(at.pose).setPosition(new THREE.Vector3().setFromMatrixPosition(at.world));
     return { matrix, invMatrix: matrix.clone().invert() };
   }
+  /** The model of the level that is kept in an archive: it moves while a flight of that archive is changed. */
+  #modelOf(archive: string) { for (const e of ed.viewport?.entries.values() || []) if (e.assets?.[0]?.name?.toLowerCase() === archive.toLowerCase()) return e.assets[0]; return null; }
   /** Opens a built-in game camera flight (.canm inside a boss/actor archive) in the 3D keyframe editor. */
   async editBuiltInFlight(film: { name: string; source: string; start: number; end: number }, atFrame = this.head) {
     if (!(await this.#ensureOpenGalaxy())) return;
@@ -618,13 +620,14 @@ class Scene {
     intro.openCutsceneFlight({
       title: `${spaced(film.name.replace(/\.canm$/i, ""))}.canm`,
       subtitle: `ObjectData/${film.source}.arc`,
+      actor: this.#modelOf(film.source),
       doc,
       path: f.path,
       matrix,
       invMatrix,
       initialFrame: Math.max(0, Math.round(atFrame - film.start)),
       onChange: () => this.invalidateAnims(),
-      onDone: () => { this.invalidateAnims(); ed.setWorkspace("cutscenes"); },
+      onDone: () => { this.invalidateAnims(); ed.setWorkspace("cutscenes", { again: true }); },
     });
   }
   /** Finds the archive holding a Camera.bcsv row's AnimCameraName and opens it in the 3D keyframe editor. */
@@ -652,13 +655,14 @@ class Scene {
     intro.openCutsceneFlight({
       title: `${spaced(raw.replace(/\.canm$/i, ""))}.canm`,
       subtitle: `ObjectData/${archive}.arc`,
+      actor: this.#modelOf(archive),
       doc,
       path: file.path,
       matrix,
       invMatrix,
       initialFrame,
       onChange: () => this.invalidateAnims(),
-      onDone: () => { this.invalidateAnims(); ed.setWorkspace("cutscenes"); },
+      onDone: () => { this.invalidateAnims(); ed.setWorkspace("cutscenes", { again: true }); },
     });
   }
   /** Switches to the 3D view to place a trigger area (SwitchArea / SwitchCube) wired straight to this cutscene. */
@@ -682,7 +686,7 @@ class Scene {
         v.sync();
         if (!v.show.area) v.setShow("area", true);
         v.select(rows.map((r: any) => v.keyOfRow(r)));
-        this.bump(); ed.setWorkspace("cutscenes");
+        this.bump(); ed.setWorkspace("cutscenes", { again: true });
         toast.success("The scene starts when Mario walks in there", { description: "The area can be moved and resized in the 3D view.", action: { label: "Show it", onClick: () => { ed.setWorkspace("level"); v.focus(); } } });
       },
     });

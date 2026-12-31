@@ -7,17 +7,15 @@ import { ed } from "@/app/editor";
 import { useJob } from "@/app/common";
 import { dialogs } from "@/app/dialogs-store";
 import { needMod } from "@/app/media";
-import { api, disk } from "../../../js/api.js";
+import { api } from "../../../js/api.js";
 import { effectTitle } from "../../../js/formats/sounds.js";
-import { buildWAV } from "../../../js/formats/wav.js";
+import { SaveAudio } from "./SaveAudio";
 import { waveName } from "./sounds";
 import { LEAST, PlayButton, RepeatRows, Transport, type Loop } from "./Transport";
 
-const AUDIO = { name: "Audio", extensions: ["wav", "mp3", "ogg", "flac", "m4a", "aac", "opus"] };
+const AUDIO = { name: "Audio", extensions: ["wav", "mp3", "ogg", "flac", "m4a", "aac", "opus", "aiff", "aif", "ast", "brstm"] };
 /** What an audio file dropped on the window replaces, or null. */
 export const dropped: { audio: ((data: Uint8Array) => void) | null } = { audio: null };
-export async function saveFile(name: string, ext: string, title: string, data: Uint8Array) { const path = await api.saveFile(`${name}.${ext}`, [{ name: title, extensions: [ext] }], "Save the audio"); if (!path) return; await disk.write(path, data); toast.success("Audio saved"); }
-export const fileName = (s: string) => s.replace(/[^\w .-]+/g, " ").trim();
 
 export function Recording({ s, wave, title, open, onOpen }: { s: any; wave: any; title: string; open: boolean; onOpen: () => void }) {
   const w = s.same(wave), id = `wave:${w.file.name}/${w.index}`, version = ed.game.history.version, job = useJob(() => s.sound(wave), [id, version]), a: any = job.value, changed = useJob(() => s.changed(wave).catch(() => false), [id, version]).value;
@@ -34,7 +32,7 @@ export function Recording({ s, wave, title, open, onOpen }: { s: any; wave: any;
       <div className="flex h-11 items-center gap-2 px-2">
         <PlayButton audio={audio} className="h-7 w-[76px] shrink-0 text-xs" data-listen />
         <button type="button" onClick={onOpen} aria-expanded={open} className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 text-left"><span className="truncate text-xs">{waveName(w)}</span><span className="shrink-0 text-[11px] text-muted-foreground">{(w.samples / w.rate).toFixed(2)} s{loop ? ", repeats" : ""}</span>{changed && <span className="text-[10px] text-sky-300">changed</span>}</button>
-        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => void replace()}><FileAudio />Replace…</Button><Button size="icon" variant="ghost" className="size-7" aria-label="Save as WAV" title="Save as WAV" disabled={!a} onClick={() => void saveFile(fileName(`${title} ${waveName(w)}`), "wav", "WAV audio", buildWAV({ pcm: a.pcm, rate: a.rate, loop: a.loop }))}><FileDown /></Button><Button size="icon" variant="ghost" className="size-7" aria-label="Original sound" title="Original sound" disabled={!changed} onClick={() => void restore()}><RotateCcw /></Button>
+        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => void replace()}><FileAudio />Replace…</Button><SaveAudio sound={a && { name: `${title} ${waveName(w)}`, pcm: a.pcm, rate: a.rate, loop: a.loop }}><Button size="icon" variant="ghost" className="size-7" aria-label="Save as…" title="Save as…" disabled={!a}><FileDown /></Button></SaveAudio><Button size="icon" variant="ghost" className="size-7" aria-label="Original sound" title="Original sound" disabled={!changed} onClick={() => void restore()}><RotateCcw /></Button>
       </div>
       {open && <div className="flex flex-col gap-3 border-t p-3">{job.error ? <p className="m-0 text-xs text-red-400">{job.error}</p> : audio && <><Transport {...audio} onLoop={s.setLoop ? edit : undefined} least={LEAST.sound()} height={84} play={false} />{s.setLoop && <div className="max-w-md"><RepeatRows loop={loop} length={a.pcm[0].length} rate={a.rate} onLoop={edit} least={LEAST.sound()} text="For sounds that go on, like engines and wind: at the end of the blue part it goes back to its start, until the game stops it. Drag the edges of the blue part, or type the seconds." /></div>}</>}<p className="m-0 text-[11px] leading-relaxed text-muted-foreground">{Math.round(w.rate)} Hz. {others.length ? `Also heard in: ${others.slice(0, 10).join(", ")}${others.length > 10 ? ` and ${others.length - 10} more` : ""}.` : w.names.length ? "Only this sound uses it." : "No sound effect leads to it: probably an instrument of the music."}</p></div>}
     </div>

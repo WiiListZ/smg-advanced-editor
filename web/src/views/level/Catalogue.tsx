@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { ed, useEditor } from "@/app/editor";
 import { dialogs } from "@/app/dialogs-store";
 import { Hint } from "@/app/common";
-import { usePreview } from "@/app/previews";
+import { usePreview, usePreviewsAhead } from "@/app/previews";
 import { VirtualRows } from "@/app/virtual-rows";
 import { KIND_COLORS, colorOf } from "../../../js/data/colors.js";
 import { zoneTitle } from "../../../js/core/names.js";
@@ -21,9 +21,10 @@ import { iconOf } from "./icons";
 const GROUP_ICON: Record<string, LucideIcon> = { "": LayoutGrid, edited: PencilLine, mine: PackagePlus, scripts: Code2, coins: CircleDollarSign, stars: Star, items: PackageOpen, enemies: Bomb, bosses: Skull, people: UserRound, travel: Rocket, switches: ToggleRight, blocks: Boxes, hazards: Flame, moving: Ship, features: Settings2, planets: Globe, plants: Flower2, background: Moon, effects: Sparkles, gravity: MoveDown, areas: Axis3d, camareas: Video, helpers: Wrench, cutscenes: Clapperboard, other: Bone, unknown: CircleHelp };
 const GROUP_COLOR: Record<string, string> = { coins: "#eab308", stars: "#facc15", items: "#f472b6", enemies: "#f97316", bosses: "#ef4444", people: "#fb923c", travel: "#a78bfa", switches: "#38bdf8", blocks: "#d6a06a", hazards: "#f43f5e", planets: "#60a5fa", plants: "#4ade80", background: "#818cf8", effects: "#e879f9", gravity: KIND_COLORS.gravity, areas: KIND_COLORS.area, camareas: KIND_COLORS.camarea };
 let keep = { q: "", group: "" };
+const PICTURED = ["object", "mappart", "child"];
 /** look: the colour it has, when that is not the usual one. */
 export function ObjectPicture({ o, className, look }: { o: { kind: string; name: string }; className?: string; look?: number }) {
-  const url = usePreview("object", ["object", "mappart", "child"].includes(o.kind) ? o.name : null, look), Icon = iconOf(o.kind, o.name);
+  const url = usePreview("object", PICTURED.includes(o.kind) ? o.name : null, look), Icon = iconOf(o.kind, o.name);
   return <span className={cn("flex items-center justify-center overflow-hidden rounded bg-[#1d1f23]", className)}>{url ? <img src={url} alt="" draggable={false} className="size-full object-contain" /> : <Icon className="size-5" style={{ color: colorOf(o.kind, o) }} />}</span>;
 }
 /** The categories with their icons, and how many objects each one holds. */
@@ -50,6 +51,7 @@ export function ObjectGrid({ kinds = null, onPick, columns, draggable, chosen, o
   React.useEffect(() => { void readOwnModels(); }, [ed.game, ed.game?.modFiles.size]);
   if (group && group !== "edited" && !groupsNow().some(([id]) => id === group) || group === "edited" && !edited) setGroup("");
   const all = knownList(), counts = React.useMemo(() => countGroups(q, kinds), [q, all, kinds?.join()]), list = React.useMemo(() => findObjects(q, group, kinds), [q, group, all, kinds?.join()]), rows: Known[][] = []; for (let i = 0; i < list.length; i += columns) rows.push(list.slice(i, i + columns));
+  usePreviewsAhead(React.useMemo(() => list.filter((o) => PICTURED.includes(o.kind)).map((o) => o.name), [list]));
   const elsewhere = q && !list.length ? counts.get("") || 0 : 0, typed = q.trim(), own = byName && /^\w{3,}$/.test(typed) && !all.some((o) => o.name.toLowerCase() === typed.toLowerCase());
   return <div className="flex min-h-0 flex-1">
     <Categories value={group} onChange={setGroup} counts={counts} edited={edited} />

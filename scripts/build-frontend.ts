@@ -21,7 +21,7 @@ if ((await css.exited) !== 0) { console.error(await new Response(css.stderr).tex
 await copyFile(join(root, "web/index.html"), join(dist, "index.html"));
 await copyFile(join(root, "web/icon.png"), join(dist, "icon.png"));
 await copyFile(join(root, "web/lua-machine.bin"), join(dist, "lua-machine.bin")); // made by scripts/build-lua-machine.ts
-for (const [pkg, name] of [["three", "three"], ["three-mesh-bvh", "three-mesh-bvh"], ["react", "react"], ["fflate", "fflate"], ["lucide-react", "lucide"]]) await copyFile(join(root, "node_modules", pkg, "LICENSE"), join(dist, "licenses", `${name}.txt`));
+for (const [pkg, name] of [["three", "three"], ["three-mesh-bvh", "three-mesh-bvh"], ["react", "react"], ["fflate", "fflate"], ["lucide-react", "lucide"], ["@breezystack/lamejs", "lamejs"]]) await copyFile(join(root, "node_modules", pkg, "LICENSE"), join(dist, "licenses", `${name}.txt`));
 
 const entries = await readdir(dist, { recursive: true });
 const files = (await Promise.all(entries.map(async (f) => ((await stat(join(dist, f))).isFile() ? relative(dist, join(dist, f)).replace(/\\/g, "/") : null)))).filter((f): f is string => !!f);
