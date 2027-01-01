@@ -27,7 +27,7 @@ export function openPlace(place: string) {
 export function placeLabel(t: any) { const [label, place] = t.go; return !ed.game && place !== "lessons" && place !== "syati" ? "Go to Home" : place.startsWith("level:") && !ed.stage ? "Choose a galaxy" : label; }
 /** The tutorial about what is on the screen now. */
 export function tutorialHere(): string | undefined {
-  const LEVEL: Record<string, string> = { cameras: "cameras", check: "mistakes", stars: "stars", switches: "switches", lights: "lights", outline: "objects" };
+  const LEVEL: Record<string, string> = { cameras: "cameras", check: "mistakes", outline: "objects" };
   const VIEW: Record<string, string> = { galaxies: "first", models: "textures", cutscenes: "cutscenes", text: "dialogue", audio: "music", tables: "tables", files: "files", syati: "script", mod: "changes", worldmap: "worldmap", gle: "gle" };
   return ed.workspace === "level" ? LEVEL[ed.levelTab] : VIEW[ed.workspace];
 }

@@ -1,11 +1,12 @@
 // Actions for the right-click menus of the 3D view and the list.
-import { ArrowDownToLine, Box, BrickWall, Camera, ClipboardPaste, Copy, CopyPlus, Crosshair, FlipVertical2, Focus, KeyboardMusic, Layers, ListChecks, MessageSquareText, Paintbrush, Play, Plus, Repeat, Rocket, Route, SwatchBook, Trash2, FileCode2, Volume2, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, Box, BrickWall, Camera, ClipboardPaste, Copy, CopyPlus, Crosshair, FlipVertical2, Focus, KeyboardMusic, Layers, ListChecks, MessageSquareText, Paintbrush, Play, Plus, Repeat, Rocket, Route, SwatchBook, Trash2, Unplug, FileCode2, Volume2, type LucideIcon } from "lucide-react";
 import { openScript } from "@/views/code/Scripts";
 import { ARPEGGIO_OF } from "../../js/data/arpeggios.js";
 import { OWN } from "../../js/data/own-objects.js";
 import { makeUnique } from "@/views/models/Unique";
 import { collision } from "./collision";
 import { dialogs } from "./dialogs-store";
+import { canAddZones, makeZoneUnique, takeZoneOut } from "./zones";
 import { canFly, flight } from "./flight";
 import { ed } from "./editor";
 
@@ -35,7 +36,8 @@ export function contextActions(): Action[] {
   if (many === 1 && canFly(e)) { items.push({ label: "Fly its path", icon: Rocket, onSelect: () => void flight.record(e) }); if (ed.viewport.flightOf(e)) items.push({ label: "Watch its flight", icon: Play, onSelect: () => void flight.watch(e) }); }
   if (e?.kind === "camarea" || (e && e.row.CameraSetId >= 0) || e?.kind === "start") items.push({ label: "Open its camera", icon: Camera, onSelect: () => ed.openCameraOf(e) });
   if (e && e.row.MessageId >= 0) items.push({ label: "Open what it says", icon: MessageSquareText, onSelect: () => void ed.openMessageOf(e) });
-  if (e?.kind === "zone") items.push({ label: "Work on this zone alone", icon: Focus, onSelect: () => { ed.setIsolated(e.row.name); ed.viewport.frameAll(); } });
+  if (e?.kind === "zone") items.push({ label: "Edit this zone alone", icon: Focus, onSelect: () => ed.editZone(e.row.name) });
+  if (e?.kind === "zone" && many === 1 && canAddZones()) items.push({ label: "Make it unique…", icon: CopyPlus, onSelect: () => void makeZoneUnique(e.row.name) }, { label: "Take the zone out of the galaxy", icon: Unplug, onSelect: () => takeZoneOut(e.row.name) });
   if (many === 1 && OWN.has(e.row.name)) items.push({ label: "Open its script…", icon: FileCode2, onSelect: () => openScript(e.row.name) });
   if (modelled && many === 1) items.push({ label: "Open its model…", icon: Box, onSelect: () => ed.openModel(e.row.name, [e]) }, { label: "Edit its textures…", icon: Paintbrush, onSelect: () => ed.openTextures(e.row.name, [e]) }, { label: "Edit its sounds…", icon: Volume2, onSelect: () => ed.openSounds(e.row.name, [e]) }, ...(ARPEGGIO_OF[e.row.name] ? [{ label: "Edit its musical effect…", icon: KeyboardMusic, onSelect: () => ed.openArpeggio(ARPEGGIO_OF[e.row.name]) }] : []), { label: "Edit its collision", icon: BrickWall, onSelect: () => void collision.open(e) }, { label: "Edit its collision in a window…", icon: BrickWall, onSelect: () => ed.openCollision(e.row.name, [e]) }, { label: "Add or remove its collision…", icon: BrickWall, onSelect: () => void dialogs.open("objectCollision", { entry: e }) });
   if (modelled && ed.selection.every((x) => x.row.name === e.row.name)) items.push({ label: many > 1 ? `Make these ${many} unique…` : "Make it unique…", icon: CopyPlus, onSelect: () => void makeUnique(e.row.name, [...ed.selection]) });

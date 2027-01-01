@@ -111,9 +111,10 @@ export function Balloon({ text, kind, balloon, talk, className, plain, first }: 
     </div>
   );
 }
-/** One picture of the game's text, for menus. */
-export function TextIcon({ value, size = 24 }: { value: number; size?: number }) {
+/** One picture of the game's text, for menus. tint: its shades in another colour. */
+export function TextIcon({ value, size = 24, tint }: { value: number; size?: number; tint?: string }) {
   const fonts = useFonts(), ref = React.useRef<HTMLCanvasElement>(null);
-  React.useEffect(() => { const c = ref.current; if (!c || !fonts) return; const ctx = c.getContext("2d")!, g = glyphOf(fonts.picture, 0x30 + value); ctx.clearRect(0, 0, c.width, c.height); drawGlyph(ctx, fonts.picture, 0x30 + value, (c.width - g.advance) / 2 - g.left, (c.height - fonts.picture.cellH) / 2, 1, null); }, [fonts, value]);
+  React.useEffect(() => { const c = ref.current; if (!c || !fonts) return; const ctx = c.getContext("2d", { willReadFrequently: !!tint })!, g = glyphOf(fonts.picture, 0x30 + value); ctx.clearRect(0, 0, c.width, c.height); drawGlyph(ctx, fonts.picture, 0x30 + value, (c.width - g.advance) / 2 - g.left, (c.height - fonts.picture.cellH) / 2, 1, null);
+    if (tint) { const img = ctx.getImageData(0, 0, c.width, c.height), p = img.data, k = [1, 3, 5].map((i) => parseInt(tint.slice(i, i + 2), 16) / 255); for (let i = 0; i < p.length; i += 4) { const l = Math.min(255, Math.max(p[i], p[i + 1], p[i + 2]) * 1.2), white = Math.min(p[i], p[i + 1], p[i + 2]) / 255; for (let j = 0; j < 3; j++) p[i + j] = l * (k[j] + (1 - k[j]) * white * white); } ctx.putImageData(img, 0, 0); } }, [fonts, value, tint]);
   return <canvas ref={ref} width={44} height={40} style={{ width: size * 1.1, height: size }} />;
 }

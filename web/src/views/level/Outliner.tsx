@@ -1,7 +1,7 @@
 // Every item of the galaxy, kind by kind and zone by zone, with the galaxy's own settings on top.
 // Only the rows in sight are drawn: a galaxy can have thousands.
 import * as React from "react";
-import { ChevronRight, Clapperboard, Cloud, Box, Crosshair, Eye, EyeOff, Ghost, Image as ImageIcon, Layers3, Lightbulb, MessageSquareText, Music, Plus, Search, Star, ToggleRight } from "lucide-react";
+import { ChevronRight, Clapperboard, Cloud, Copy, CopyPlus, Crosshair, Eye, EyeOff, Ghost, Image as ImageIcon, Layers3, Lightbulb, MessageSquareText, MoreHorizontal, Music, Plus, Search, Star, ToggleRight, Unplug } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,18 +16,19 @@ import { usePreview } from "@/app/previews";
 import { useGalaxyPicture } from "@/app/media";
 import { contextActions } from "@/app/context-actions";
 import { addable, cameraAreaName } from "@/app/commands";
+import { addZone, canAddZones, makeZoneUnique, takeZoneOut } from "@/app/zones";
 import { colorOf } from "../../../js/data/colors.js";
 import { zoneTitle } from "../../../js/core/names.js";
 import { layerLabel } from "../../../js/core/stage.js";
 import { switchGroups } from "../../../js/core/checks.js";
-import { isSky } from "../../../js/data/object-models.js";
+import { skiesOf } from "./SkyWindow";
 import { iconOf } from "./icons";
 
 type Line = { type: "tool" | "head" | "zone" | "kind" | "item"; key: string; h: number; label: string; count?: number; open?: boolean; item?: any; kind?: string; zone?: string; tool?: any };
-const HEAD = 74, ZONE = 50, KIND = 32, ITEM = 24, TOOL = 32;
+const HEAD = 36, ZONE = 50, KIND = 32, ITEM = 24, TOOL = 32;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// What was open and how far it was scrolled: Stars, Lights or an object's collision take the place of this list for a while.
+// What was open and how far it was scrolled: an object's collision takes the place of this list for a while.
 const memory: { stage: any; open: Set<string>; top: number } = { stage: null, open: new Set(), top: 0 };
 export function Outliner() {
   useEditor();
@@ -43,11 +44,11 @@ export function Outliner() {
 
   const lines: Line[] = [];
   if (!text) {
-    const sky = [...stage.zones.values()].flatMap((z: any) => z.items("object")).filter((i: any) => isSky(i.row.name)), stars = stage.scenarios?.rows.length || 0, demos = stage.items("demo").length;
+    const sky = skiesOf(stage), stars = stage.scenarios?.rows.length || 0, demos = stage.items("demo").length;
     const tool = (id: string, Icon: any, color: string, label: string, note: string, hint: string, run: () => void) => lines.push({ type: "tool", key: `t:${id}`, h: TOOL, label, tool: { Icon, color, note, hint, run } });
     if (stars) tool("picture", ImageIcon, "#7dd3fc", "Picture and name", "", "The preview picture, the galaxy's name and the names of its stars.", () => void dialogs.open("galaxySettings"));
     if (stars) tool("stars", Star, "#ffd84a", "Stars", plural(stars, "star"), "What each star shows: layers, comets, and which star is given.", () => ed.setLevelTab("stars"));
-    if (sky.length) tool("sky", Cloud, "#93c5fd", "Sky", sky.length === 1 ? ed.objectTitle(sky[0].row.name) : plural(sky.length, "sky", "skies"), "The background around the galaxy. It is an object like the others: change its name to change the sky.", () => ed.select([sky[0]]));
+    if (sky.length || stars) tool("sky", Cloud, "#93c5fd", "Sky", !sky.length ? "None" : sky.length === 1 ? ed.objectTitle(sky[0].row.name) : plural(sky.length, "sky", "skies"), "The background around the galaxy, and every other sky to put in its place.", () => ed.setLevelTab("sky"));
     tool("lights", Lightbulb, "#fff2b8", "Lights", "", "The colour and direction of the light on planets, characters and objects.", () => ed.setLevelTab("lights"));
     tool("switches", ToggleRight, "#ffe54b", "Switches", switches ? plural(switches, "switch", "switches") : "", "What turns each switch on, and what waits for it.", () => ed.setLevelTab("switches"));
     tool("music", Music, "#c98bff", "Music", "", "The music of each star, and the player for every track of the game.", () => void dialogs.open("galaxySettings"));
@@ -55,7 +56,7 @@ export function Outliner() {
     if (stars && ed.game.id === "smg2") { const n = ghosts.targets().length; tool("ghosts", Ghost, "#b8c7ff", "Ghosts", n ? plural(n, "ghost") : "", "Ghost Luigi, Cosmic Spirits and Tip Networks: the runs they play, recorded while you play in Dolphin.", () => ghosts.open()); }
     tool("dialogue", MessageSquareText, "#9be27a", "Dialogue", "", "What characters and signs say here, with a preview.", () => void ed.textOf(stage.name).then((d: any) => (d ? ed.openText(d.path) : ed.setWorkspace("text"))));
   }
-  if (multi && !text && !v?.isolated) lines.push({ type: "head", key: "zones", h: HEAD, label: "Zones", count: stage.zones.size });
+  if ((multi || canAddZones()) && !text && !v?.isolated) lines.push({ type: "head", key: "zones", h: HEAD, label: "Zones", count: stage.zones.size });
   for (const zone of stage.zones.values()) {
     if (v?.isolated && zone.name !== v.isolated) continue;
     const items = zone.items().map((it: any) => ({ ...it, label: ed.titleOf(it) })).filter((it: any) => !text || `${it.label} ${it.row.name || ""} ${it.row.l_id ?? ""}`.toLowerCase().includes(text));
@@ -105,21 +106,27 @@ function ToolRow({ line }: { line: Line }) {
   return <Hint title={line.label} text={hint} side="right"><button type="button" data-tool-row={line.key.slice(2)} onClick={run} className="flex h-8 w-full cursor-pointer items-center gap-2 border-b border-border/60 pl-[30px] pr-2 text-left hover:bg-accent/60"><Icon className="size-3.5 shrink-0" style={{ color }} /><span className="shrink-0 text-[12.5px] font-semibold">{line.label}</span><span className="min-w-0 flex-1 truncate text-right text-[11px] text-muted-foreground">{note}</span><span className="shrink-0 px-1.5 text-[10px] text-muted-foreground">Edit…</span></button></Hint>;
 }
 function ZonesHead({ count }: { count: number }) {
-  return <div className="flex h-[74px] flex-col justify-end gap-0.5 px-3 pb-2"><div className="flex items-baseline gap-2 text-xs font-semibold">Zones<span className="font-normal text-muted-foreground">{count}</span></div><p className="m-0 text-[11px] leading-snug text-muted-foreground">The pieces this galaxy is built from, often one planet each. The main zone holds the others; each has its own objects, gravity and areas.</p></div>;
+  return <div className="flex h-9 items-end justify-between pb-1 pl-3 pr-1.5"><div className="flex items-baseline gap-2 pb-1 text-xs font-semibold">Zones<span className="font-normal text-muted-foreground">{count}</span></div>{canAddZones() && <Button size="sm" variant="ghost" data-add-zone-button className="h-6 gap-1 px-1.5 text-[11px] font-normal text-muted-foreground" onClick={() => void dialogs.open("addZone")}><Plus className="size-3.5" />Add zone…</Button>}</div>;
 }
 function ZoneRow({ line: l, toggle }: { line: Line; toggle: (k: string) => void }) {
   const v = ed.viewport, stage = ed.stage, zone = stage.zones.get(l.zone), main = zone === stage.main, isolated = v?.isolated === l.zone, drawn = usePreview("galaxy", main ? null : l.zone!), official = useGalaxyPicture(main ? l.zone! : null).url, url = main ? official : drawn;
-  const places = stage.items("zone").filter((i: any) => i.row.name === l.zone), here = main || places.some((i: any) => v?.entries.get(v.keyOfRow(i.row))?.visible), button = "cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground";
+  const places = stage.items("zone").filter((i: any) => i.row.name === l.zone), here = main || stage.zoneIn(l.zone, ed.scenario && stage.playedIn(ed.scenario)), button = "cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground";
   const go = () => { if (main) v.frameAll(); else if (places[0]) ed.select([places[0]], { focus: true }); };
   return (
     <div className={cn("group flex h-[50px] items-center gap-1 border-t bg-muted/40 pl-2 pr-1.5", !here && "opacity-60")} data-zone-row={l.zone}>
       <button type="button" onClick={() => toggle(l.key)} onDoubleClick={go} title={l.zone} className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
         <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", l.open && "rotate-90")} />
         <span className="flex h-[34px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded border bg-black/40">{url ? <img src={url} alt="" className="size-full object-cover" /> : <Layers3 className="size-4 text-muted-foreground/60" />}</span>
-        <span className="min-w-0 flex-1"><span className="block truncate text-[12.5px] font-semibold">{l.label}</span><span className="block truncate text-[10.5px] text-muted-foreground">{main ? "Main zone" : !here ? "Zone, not in this star" : `Zone${places.length > 1 ? `, placed ${places.length} times` : ""}`} · {plural(l.count!, "thing")}</span></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-[12.5px] font-semibold">{l.label}</span><span className="block truncate text-[10.5px] text-muted-foreground">{main ? "Main zone" : !places.length ? "Zone, placed nowhere" : !here ? "Zone, not in this star" : `Zone${places.length > 1 ? `, placed ${places.length} times` : ""}`} · {plural(l.count!, "thing")}</span></span>
       </button>
       <Hint title="Go to this zone" text="The 3D view moves there. A double click on the name does the same."><button type="button" aria-label={`Go to ${l.label}`} onClick={go} className={cn(button, "opacity-0 group-hover:opacity-100")}><Crosshair className="size-3.5" /></button></Hint>
-      <Hint title={isolated ? "Show the whole galaxy" : "Show only this zone"} text="New things go into the zone shown alone."><button type="button" aria-label={`Only ${l.label}`} onClick={() => { ed.setIsolated(isolated ? null : l.zone!); v.frameAll(); }} className={cn(button, isolated ? "text-sky-400" : "opacity-0 group-hover:opacity-100")}><Box className="size-3.5" /></button></Hint>
+      <Hint title={isolated ? "Back to the whole galaxy" : "Edit only this zone"} text={isolated ? "Shows the other zones again." : "The 3D view shows this zone alone, and new things go into it."}><button type="button" data-edit-zone={l.zone} aria-label={isolated ? "Whole galaxy" : `Edit only ${l.label}`} onClick={() => ed.editZone(isolated ? null : l.zone!)} className="shrink-0 cursor-pointer rounded px-1.5 py-1 text-[10.5px] text-muted-foreground hover:bg-accent hover:text-foreground">{isolated ? "Whole galaxy" : "Edit…"}</button></Hint>
+      {!main && canAddZones() && <DropdownMenu><DropdownMenuTrigger asChild><button type="button" data-zone-menu={l.zone} aria-label={`More for ${l.label}`} title="More" className={cn(button, "shrink-0")}><MoreHorizontal className="size-3.5" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => void dialogs.open("addZone", { way: "copy", zone: l.zone })}><Copy />Add a copy of it…</DropdownMenuItem>
+        {!places.length && <DropdownMenuItem onSelect={() => void addZone({ name: l.zone! })}><Plus />Place it in the galaxy</DropdownMenuItem>}
+        <DropdownMenuItem data-zone-unique onSelect={() => void makeZoneUnique(l.zone!)}><CopyPlus />Make it unique…</DropdownMenuItem>
+        <DropdownMenuSeparator /><DropdownMenuItem data-zone-out onSelect={() => takeZoneOut(l.zone!)}><Unplug />Take it out of the galaxy</DropdownMenuItem>
+      </DropdownMenuContent></DropdownMenu>}
     </div>);
 }
 function KindRow({ line: l, toggle, sticky, inset }: { line: Line; toggle: (k: string) => void; sticky?: boolean; inset?: boolean }) {
@@ -138,7 +145,7 @@ function KindRow({ line: l, toggle, sticky, inset }: { line: Line; toggle: (k: s
 function ItemRow({ line: l, on, inset, onPick, onMenu }: { line: Line; on: boolean; inset?: boolean; onPick: (l: Line, e: React.MouseEvent) => void; onMenu: (e: React.MouseEvent) => void }) {
   const row = l.item.row, Icon = iconOf(l.kind!, row.name), v = ed.viewport, hidden = !v?.entries.get(v.keyOfRow(row))?.visible;
   return (
-    <button type="button" data-item={row.name || l.kind} onClick={(e) => onPick(l, e)} onDoubleClick={() => { if (l.kind === "zone") { ed.setIsolated(row.name); v.frameAll(); } else ed.select([l.item], { focus: true }); }} onContextMenu={(e) => { e.preventDefault(); onMenu(e); }}
+    <button type="button" data-item={row.name || l.kind} onClick={(e) => onPick(l, e)} onDoubleClick={() => { if (l.kind === "zone") ed.editZone(row.name); else ed.select([l.item], { focus: true }); }} onContextMenu={(e) => { e.preventDefault(); onMenu(e); }}
       className={cn("mx-1 flex h-6 w-[calc(100%-8px)] cursor-pointer items-center gap-1.5 rounded pl-6 pr-1.5 text-left text-[12.5px] hover:bg-accent/70", on && "bg-primary/12 ring-1 ring-inset ring-primary/20", inset && "pl-10", hidden && "opacity-45")}>
       <Icon className="size-3.5 shrink-0" style={{ color: colorOf(l.kind!, row) }} /><span className="min-w-0 flex-1 truncate" title={row.name}>{l.label}</span>
       {l.item.layer !== "Common" && <span className="shrink-0 rounded border px-1 text-[9.5px] leading-3.5 text-muted-foreground" title={`${layerLabel(l.item.layer)}: shown only in some stars`}>{l.item.layer.slice(-1)}</span>}

@@ -180,11 +180,27 @@ Black holes turn and draw things in, and a line shows where they swallow Mario, 
 
 ### Stars and layers
 
-**Stars**, at the top of the list, says for each star of the galaxy its name, its comet, which layers of objects it shows and which object gives it. Choose a star in the bar over the view to see the level as it is with that star. A star that the mission gives and nobody placed is found, and placed with one click.
+**Stars**, at the top of the list, opens a window with each star of the galaxy: its name, its comet, its time limit in hours, minutes and seconds (for Mario and, with one click, for Luigi too), which layers of objects it shows and who gives it: a boss when it is beaten, a crystal when it breaks, or nobody. Choose a star in the bar over the view to see the level as it is with that star. A star that the mission gives and nobody placed is found, and placed with one click.
 
 ![The stars of a galaxy, with what the chosen one gives](docs/images/stars.png)
 
-Over the list there are also the **Sky**, the **Lights** (seen as you change them), the **Switches** with what turns each one on and what waits for it, and the **Music**, the **Cutscenes** and the **Dialogue** of this galaxy.
+Over the list there are also the **Sky** (every sky of the game, seen before you choose it), the **Lights** (seen as you change them), the **Switches** with what turns each one on and what waits for it, and the **Music**, the **Cutscenes** and the **Dialogue** of this galaxy.
+
+Each of these opens in a window of its own over the 3D view and, when it closes, asks what to do with changes that are not saved.
+
+![The skies of the game, with the one of this galaxy](docs/images/sky.png)
+
+A galaxy is made of **zones**, often one planet each. **Edit…** beside a zone shows it alone, and what you add goes into it; **Whole galaxy** brings the rest back, seen from where you left it.
+
+**Add zone…** adds one in front of the camera: an empty one with the planet you choose, a copy of any zone of the game, or a zone of the game as it is. The editor makes the files and tells the galaxy about them. **Make unique** gives this galaxy a copy of a zone that others use too, and **Take out** removes one.
+
+![Adding a zone to a galaxy](docs/images/add-zone.png)
+
+A galaxy can have 24 zones, itself included, and a zone stands in one place of each star. **Check** finds what goes past that, and in Galaxy 2 it also says when the models of a new zone do not fit in the memory.
+
+![One zone of a galaxy, alone](docs/images/zone.png)
+
+**Switches** connect things: one turns a switch on, others wait for it. The Inspector says whose switch it is, of this zone or of the whole galaxy, and who else uses it. **New switch** gives a free one of either kind, and can also turn a switch of one zone into one that every zone sees, with everything that uses it. A camera area gets a free number with **New camera ID**.
 
 ### Cameras
 

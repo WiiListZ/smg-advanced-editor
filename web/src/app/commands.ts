@@ -175,7 +175,7 @@ export function onKeyDown(e: KeyboardEvent) {
     if (k === "f" && collision.entry) { done(); if (collision.count) collision.focus(); else v.focus([collision.entry]); return; }
   }
   if (e.key === "Delete" || e.key === "Backspace") { done(); ed.removeSelected(); return; }
-  if (e.key === "Escape") { done(); if (v.placing) v.stopPlacing(); else if (collision.escape()) return; else if (ed.inspecting) { ed.inspecting = null; ed.notify(); } else if (ed.selection.length) v.select([]); else if (["stars", "lights", "switches"].includes(ed.levelTab)) ed.setLevelTab("outline"); return; }
+  if (e.key === "Escape") { done(); if (v.placing) v.stopPlacing(); else if (collision.escape()) return; else if (ed.inspecting) { ed.inspecting = null; ed.notify(); } else if (ed.selection.length) v.select([]); else if (v.isolated) ed.editZone(null); return; }
   if (e.key === "PageUp" || e.key === "PageDown") { done(); const all = ed.galaxyOrder(), n = all[all.indexOf(ed.stage.name) + (e.key === "PageUp" ? -1 : 1)]; if (n) void ed.openStage(n); return; }
   if (v.fly.active) return;
   // While the 3D view has the keyboard, W A S D Q E fly: its own handler takes them before this one.

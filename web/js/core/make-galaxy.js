@@ -54,8 +54,8 @@ function scenarios(arc, { name, like, empty, count, world, starless }) {
 }
 const UNUSED = /^(Obj_arg\d|SW_\w+|CameraSetId|MessageId|CastId|ViewGroupId|ShapeModelNo|CommonPath_ID|ClippingGroupId|GroupId|DemoGroupId|MapParts_ID|Obj_ID|GeneratorID|FollowId|Camera_id|Priority)$/;
 /** Only what is always there stays, all tables empty; then a planet with its gravity, a sky, a start and the stars:
- *  with more than one, each is on a layer of its own that only its own mission shows. */
-function emptyMap(arc, { planet = null, sky = null, radius = 1000 }, count) {
+ *  with more than one, each is on a layer of its own that only its own mission shows. zone: it goes into a galaxy, where Mario starts somewhere else. */
+export function emptyMap(arc, { planet = null, sky = null, radius = 1000 }, count, zone = false) {
   const row = (t, v) => { const r = newRow(t); for (const f of t.fields) { if (UNUSED.test(f.name)) r[f.name] = -1; if (/^scale_/.test(f.name) || f.name === 'ParamScale') r[f.name] = 1; } return Object.assign(r, v); };
   arc.files = arc.files.filter((f) => !/^jmp\//i.test(f.path) || (/\/Common\//i.test(f.path) || /^jmp\/(Path\/CommonPath(Point)?Info|List\/(ChangeSceneListInfo|StageInfo))$/i.test(f.path))).filter((f) => !/\.canm$/i.test(f.path)); const up = radius + 0.001;
   // A layer has all the tables that the common one has, also when they are empty.
@@ -66,8 +66,8 @@ function emptyMap(arc, { planet = null, sky = null, radius = 1000 }, count) {
     if (/cameraparam/.test(list)) t.rows = t.rows.filter((r) => /^(o|s|g):/i.test(r.id) && !/^s:000[1-9a-f]/i.test(r.id)); else t.rows = [];
     if (letter && list !== 'objinfo') { f.data = buildBCSV(t); continue; }
     if (list === 'objinfo') { if (sky && !letter) t.rows.push(row(t, { name: sky, l_id: 1 })); if (planet && !letter) t.rows.push(row(t, { name: planet, l_id: 2 })); for (let i = 0; i < count; i++) if (count === 1 || i === onLayer) { const a = (3 + i) * Math.PI / 12; /* the first one is in sight from the start */ t.rows.push(row(t, { name: 'PowerStar', l_id: 10 + i, Obj_arg0: i + 1, pos_x: Math.sin(a) * (radius + 200), pos_y: Math.cos(a) * (radius + 200), dir_z: -a * 180 / Math.PI })); } }
-    if (list === 'planetobjinfo') t.rows.push(row(t, { name: 'GlobalPointGravity', l_id: 1, Range: radius * 3 + 3000, Distant: 0, Priority: 0, Inverse: 0, Power: 'Normal', Gravity_type: 'Normal' }));
-    if (list === 'startinfo') t.rows.push(row(t, { name: 'Mario', MarioNo: 0, pos_y: up + 20 }));
+    if (list === 'planetobjinfo' && (planet || !zone)) t.rows.push(row(t, { name: 'GlobalPointGravity', l_id: 1, Range: radius * 3 + 3000, Distant: 0, Priority: 0, Inverse: 0, Power: 'Normal', Gravity_type: 'Normal' }));
+    if (list === 'startinfo' && !zone) t.rows.push(row(t, { name: 'Mario', MarioNo: 0, pos_y: up + 20 }));
     f.data = buildBCSV(t);
   }
 }

@@ -6,6 +6,7 @@ import { hostFor, isInside, isSeeker } from './star-look.js';
 import { Music } from './music.js';
 import { FIRST_MOVIE, GAME_MOVIES, SKIPS, movieFile } from './movie-program.js';
 import { messageFolder, messagesOf, zoneTitle } from './names.js';
+import { MOST_ZONES, twiceInStar } from './zones.js';
 
 const SWITCHES = ['SW_APPEAR', 'SW_DEAD', 'SW_A', 'SW_B', 'SW_SLEEP', 'SW_AWAKE', 'SW_PARAM'];
 /** Every use of a switch: { id, scope, role: 'sets'|'waits'|'both', field, item }. From 1000 up a switch is shared by the whole galaxy. */
@@ -24,6 +25,15 @@ export function switchGroups(stage) {
   return [...groups.values()].sort((a, b) => (a.scope === b.scope ? a.id - b.id : a.scope < b.scope ? -1 : 1));
 }
 /** A number no switch of the zone (or, shared, of the galaxy) uses yet. */
+/** The game keeps 128 switches for each zone, numbered from 0, and 128 for the whole galaxy, numbered from 1000. */
+export const SWITCHES_EACH = 128;
+export const isSwitch = (id) => id >= 0 && id % 1000 < SWITCHES_EACH && id < 2000;
+/** What it takes to make a switch one of the whole galaxy, or one of its zone, with everything in `zones` that uses it:
+ *  its new number (the matching one when it is free; null: none is), those uses, and the ones elsewhere that keep the old number. */
+export function moveSwitch(stage, zones, id, shared) {
+  const all = switchUses(stage), names = new Set(zones.map((z) => z.name)), uses = all.filter((u) => u.id === id && names.has(u.item.zone.name)), left = id >= 1000 ? all.filter((u) => u.id === id && !names.has(u.item.zone.name)) : [];
+  const from = shared ? 1000 : 0, taken = new Set(all.filter((u) => (shared ? u.id >= 1000 : names.has(u.scope))).map((u) => u.id)), like = from + id % 1000, next = isSwitch(like) && !taken.has(like) ? like : nextFree(taken, from); return { id: isSwitch(next) ? next : null, uses, left };
+}
 export const freeSwitch = (stage, zone, shared = false) => nextFree(switchUses(stage).filter((u) => (shared ? u.id >= 1000 : u.scope === zone.name)).map((u) => u.id), shared ? 1000 : 0);
 
 /** engine: the game has Galaxy Level Engine, which finds galaxies and music its own way. */
@@ -39,6 +49,9 @@ export async function findProblems(game, stage, { exists = null, engine = false 
       const items = stage.items('zone').filter((i) => i.row.name === n);
       add('error', `${zoneTitle(n)} is not in the zone list`, 'The game loads only the zones of the galaxy\'s list: this one would crash it.', items, { label: 'Add it to the list', run: () => game.edit(`Add ${n} to the zone list`, [stage.zoneList], () => stage.zoneList.rows.push({ ...stage.zoneList.rows[0], ZoneName: n })) });
     }
+    if (listed.size > MOST_ZONES || stage.items('zone').length > MOST_ZONES) add('error', listed.size > MOST_ZONES ? `There are ${listed.size} zones` : `Zones stand in ${stage.items('zone').length} places`, `The game has room for ${MOST_ZONES}: it writes the rest over something else. Take some out.`, stage.items('zone').slice(MOST_ZONES));
+    for (const { name, places } of twiceInStar(stage)) add('error', `${zoneTitle(name)} stands in ${places.length} places of the same star`, 'The game shows a zone only once in a star: everything in it lands in the first place. Delete the others, or add a copy of the zone for each.', places);
+    const inside = stage.items('zone').filter((i) => i.zone !== main); if (inside.length) add('warning', 'A zone is placed inside another zone', 'The game only puts in place the zones of the main one: these do not appear.', inside);
     for (const n of listed) if (!stage.zones.has(n)) add('error', `The files of ${zoneTitle(n)} are missing`, `The zone list names ${n}, but the game has no archive for it.`, stage.items('zone').filter((i) => i.row.name === n));
   }
   // ---- What the game itself can hold (Galaxy 2)
@@ -77,6 +90,7 @@ export async function findProblems(game, stage, { exists = null, engine = false 
   }
   // ---- Switches nothing turns on
   for (const g of switchGroups(stage)) {
+    if (!isSwitch(g.id)) { const whole = g.scope === '*', to = moveSwitch(stage, whole ? zones : [stage.zones.get(g.scope)], g.id, whole); add('error', `There is no switch ${g.id}`, `The game has the switches 0 to 127 for each zone and 1000 to 1127 for the whole galaxy. With another number it writes over something else.`, g.uses.map((u) => u.item), to.id === null ? null : { label: `Change it to ${to.id}`, run: () => game.edit(`Switch ${g.id} becomes ${to.id}`, [...new Set(g.uses.map((u) => u.item.table))], () => { for (const u of g.uses) u.item.row[u.field] = to.id; }) }); }
     if (g.uses.some((u) => u.role !== 'waits')) continue;
     const waits = g.uses.filter((u) => u.field === 'SW_APPEAR'); if (!waits.length) continue;
     add('warning', `Nothing turns on switch ${g.id}`, `${waits.length === 1 ? 'This waits' : 'These wait'} for it to appear, so ${waits.length === 1 ? 'it stays' : 'they stay'} hidden.`, waits.map((u) => u.item), { label: 'Show without the switch', run: () => game.edit(`Clear switch ${g.id}`, waits.map((u) => u.item.table), () => { for (const u of waits) u.item.row.SW_APPEAR = -1; }) });

@@ -21,7 +21,7 @@ export const LOOK = [
       ] },
     ],
     tips: ['A start point has a **First camera**: what the player sees at the very beginning.', 'Small field of view and large distance look like a 2D game.'],
-    problems: [['The camera is never used in the game', 'No area calls it: press **Add an area around Mario**.'], ['It turns around wildly', 'On a small planet use the kind made for planets.']],
+    problems: [['The camera is never used in the game', 'No area calls it: press **Add an area around Mario**.'], ['Two areas share one camera', 'They have the same number. Select one, press **New camera ID** in the Inspector, then the button beside it to make its camera.'], ['It turns around wildly', 'On a small planet use the kind made for planets.']],
     next: ['intro', 'areas'],
   },
   {

@@ -178,8 +178,9 @@ export const LEVEL = [
     id: 'switches', group: 'Build a level', title: 'Switches: make something happen', summary: 'Defeat the enemies and a star appears. One number connects who starts and who waits.', go: ['Open Switches', 'level:switches'],
     parts: [
       { title: 'How they work', text: 'A switch is only a number that is on or off. Somebody turns it on, somebody else waits for it. They never need to know each other.', steps: [
-        ['Numbers below 1000 belong to one zone.', 'Two zones can both have a switch 1 and they are not the same.'],
-        ['Numbers from 1000 on belong to the whole galaxy.', 'Use these when the button is on one planet and the door on another.'],
+        ['Switches 0 to 127 belong to one zone.', 'Two zones can both have a switch 1 and they are not the same.'],
+        ['Switches 1000 to 1127 belong to the whole galaxy.', 'Use these when the button is in one zone and the door in another.'],
+        ['**New switch**, in the Inspector, asks which of the two you want.', 'Under the number you read whose switch it is. The same menu changes a switch you have from one kind to the other, with everything in the zone that uses it.'],
       ] },
       { title: 'A star after three enemies', steps: [
         ['Place three Goombas and select all of them with `Shift+click`.', 'What you change in the Inspector now changes all three.'],
@@ -193,12 +194,12 @@ export const LEVEL = [
         ['A lever, a timer switch, a character after a talk…', 'Look for "switch" in the catalogue, and in conversations for the actions.'],
       ] },
       { title: 'See the connections', steps: [
-        ['Press **Edit…** beside **Switches** in the Galaxy tab.', 'Each number shows on the left what turns it on and on the right what waits for it. Click to select all of them.'],
+        ['Press **Edit…** beside **Switches** in the Galaxy tab.', 'Each number shows on the left what turns it on and on the right what waits for it. A click closes the window and selects them in the 3D view.'],
         ['Look for lines without a left or a right side.', 'They are the reason why something never happens. **Check** lists them too.'],
       ] },
     ],
     tips: ['Choose **New switch** instead of a number: the editor takes a free one.', '**Sleeps when** hides something as long as a switch is on: good for things that go away.'],
-    problems: [['The star is there from the start', 'Its **Appears when** is empty.'], ['It never appears', 'The two sides are in different zones: use a number from 1000 on.']],
+    problems: [['The star is there from the start', 'Its **Appears when** is empty.'], ['It never appears', 'The two sides are in different zones: select one, choose **New switch** › **For the whole galaxy**, and give the other side the same number.']],
     next: ['stars', 'script-switch'],
   },
   {
@@ -209,15 +210,17 @@ export const LEVEL = [
         ['Things in Layer A, B, C… appear only when the star shows that layer.', 'A boss, or the coins of a purple coin mission.'],
       ] },
       { title: 'Change a star', steps: [
-        ['In the Galaxy tab press **Edit…** beside **Stars** and choose one.', 'The 3D view shows the galaxy as it is in that star.'],
+        ['In the Galaxy tab press **Edit…** beside **Stars** and choose one.', 'The window shows its settings, and a small picture of the galaxy as it is in that star.'],
         ['Under **What this star shows** tick the layers of each zone.', 'A dot means that the layer holds something, so an empty one is easy to see.'],
         ['Select objects and change their **Layer** in the Inspector.', 'Objects for one star only go into a layer that no other star uses.'],
       ] },
       { title: 'A new star', steps: [
         ['Press **New from this one**.', 'It starts with the same layers, and with a Power Star of its own beside the first one. A galaxy can have eight stars at most.'],
+        ['Under **Who gives this star** choose a boss, a crystal or something else.', 'The star stays hidden until then. With **Nobody** it is there from the start.'],
         ['Choose a free layer in the main zone, turn it on only here, and put the new things into it.', 'Then move its Power Star to where the mission ends.'],
         ['Press **Rename…** to give it a name in every language.', 'The name appears when the star is chosen and in the pause menu.'],
         ['Set **Comet**, **Colour of the star** and **Music** when it needs them.', 'A comet brings its own rules, such as a time limit.'],
+        ['@2 Write the **Time limit** in hours, minutes and seconds.', '**Same time for Luigi** copies it to the time Luigi has. With everything at 0 there is no limit.'],
         ['@2 For a green star, add a Green Star in the 3D view and press **Make a green star** in the Inspector.', 'It gets a number of its own, and is looked for while another star is played. In the 3D view it is green, as in the game.'],
       ] },
     ],
@@ -270,14 +273,22 @@ export const LEVEL = [
     next: ['travel', 'stars', 'objects'],
   },
   {
-    id: 'zones', group: 'Build a level', title: 'Zones: a galaxy made of pieces', summary: 'Why a planet can be in two places, and how to work on it alone.', go: ['Open the galaxy', 'level:outline'],
-    parts: [{ steps: [
+    id: 'zones', group: 'Build a level', title: 'Zones: a galaxy made of pieces', summary: 'How to add one, move it as a whole, and work on it alone.', go: ['Open the galaxy', 'level:outline'],
+    parts: [{ title: 'Work with the zones of a galaxy', steps: [
       ['Look at the bottom of the Galaxy tab: the main zone comes first, the others are placed inside it.', 'Each has its own objects, gravity, areas, cameras and switches below 1000.'],
-      ['Press the target beside a zone to show it alone.', 'What you add then goes into that zone. **Show the whole galaxy** brings the rest back.'],
+      ['Press **Edit…** beside a zone to edit it alone.', 'What you add then goes into that zone. **Whole galaxy**, over the 3D view, or `Esc` brings the rest back.'],
       ['Open **Where the zones are** to move a whole zone.', 'Everything in it moves together: the quickest way to shift a planet with all that stands on it.'],
       ['Choose where new things go with **Zone for new objects** in the catalogue.', 'Usually the zone of the planet they stand on, so that they move with it.'],
-      ['A zone can be used by several galaxies, or twice in one.', 'A change shows up everywhere it is used. The line under its name says how often it is placed.'],
+      ['A zone can be used by several galaxies.', 'A change shows up in all of them. **Make it unique**, in the menu **…** beside its name, gives this galaxy a copy of its own.'],
+    ] }, { title: 'Add a zone', steps: [
+      ['Press **Add zone…** beside the word Zones.', 'It is under **Add** in the top bar too.'],
+      ['**New** is an empty zone, with a planet and its gravity if you choose one.', 'Give it a name. What you add to the galaxy next goes into it.'],
+      ['**Copy of a zone** takes any zone of the game with everything in it, what its characters say included.', 'It has files of its own, so you can change it freely.'],
+      ['**Zone of the game** adds one as it is.', 'It stays shared with the galaxies that have it.'],
+      ['The zone appears in front of the camera: move and turn it as one piece.', 'It is there in every star. To show it in some stars only, move it to another **Layer** in the Inspector.'],
+      ['**Take it out of the galaxy**, in the same menu, removes it wherever it stands.', 'Its files stay in the game, and you can add it again.'],
     ] }],
+    problems: [['Everything of a zone is in the wrong place', 'It stands twice in the same star, and the game shows a zone only once in a star. Delete one of the two and add a copy of the zone instead.'], ['@2 The game stops while the galaxy loads', 'A zone brings its models, and the memory is full. Open **Check**: it says so, and **Give the memory** makes the room when there is enough.']],
     tips: ['Zones without a galaxy of their own can be opened from {1|Domes}{2|Worlds} and galaxies too, under **Zones**.', 'Moving something to another zone: `Ctrl+C`, choose the zone, `Ctrl+V`.'],
     next: ['around', 'stars'],
   },
@@ -285,13 +296,13 @@ export const LEVEL = [
     id: 'lights', group: 'Build a level', title: 'Sky and lights', summary: 'Another sky, another mood, and a different light in one place only.', go: ['Open Lights', 'level:lights'],
     parts: [
       { title: 'The sky', steps: [
-        ['In the Galaxy tab press **Edit…** beside **Sky**.', 'The sky is an object like the others: **Change…** turns it into another one.'],
-        ['Look for "sky" in the catalogue to see them all.', 'One sky at a time: two of them flicker into each other.'],
-        ['For a sky of your own open its textures, or import a model as a sky.', 'Make a copy of it first when the original is used in other galaxies.'],
+        ['In the Galaxy tab press **Edit…** beside **Sky**.', 'It shows every sky of the game. Click one to turn it around.'],
+        ['Press **Use this sky**.', 'The small picture shows the galaxy with it. One sky at a time: two of them flicker into each other.'],
+        ['For a sky of your own press **Textures…**, or import a model as a sky.', 'Make a copy of it first when the original is used in other galaxies.'],
       ] },
       { title: 'The light', steps: [
         ['Press **Edit…** beside **Lights**.', 'There are four lights: for Mario, for characters, a weak one, and for planets.'],
-        ['Change a colour or a direction and watch the 3D view.', 'Every light has two lamps and a colour for the shade.'],
+        ['Change a colour or a direction and watch the picture above.', '**Try it on everything** shows the whole galaxy in that light. Every light has two lamps and a colour for the shade.'],
         ['Many galaxies share a set of lights: press **Make a copy** to change only this one.', 'Without a copy every galaxy with that set changes.'],
       ] },
       { title: 'A cave with its own light', steps: [

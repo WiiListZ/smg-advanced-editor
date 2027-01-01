@@ -77,7 +77,7 @@ export class Zone {
 }
 
 export class Stage {
-  constructor(game, name) { this.game = game; this.name = name; this.zones = new Map(); this.files = new Set(); this.scenario = null; }
+  constructor(game, name) { this.game = game; this.name = name; this.zones = new Map(); /** Every zone that was read, also those taken out since: undoing brings them back. */ this.known = new Map(); this.files = new Set(); this.scenario = null; }
   get main() { return this.zones.get(this.name); }
   // Always asked of the archive: preparing a galaxy for the engine, or taking that back, puts other tables in it.
   scenarioTable(re) { const f = this.scenarioDoc?.files.find((x) => re.test(x.path)); return f ? this.scenarioDoc.table(f.path) : null; }
@@ -96,13 +96,15 @@ export class Stage {
     const names = [...new Set([this.name, ...(this.zoneList?.rows.map((r) => r.ZoneName) || [])])];
     let done = 0;
     const zones = await Promise.all(names.map(async (n) => { const z = await new Zone(this, n).load(); onProgress?.(n, ++done, names.length); return z; }));
-    names.forEach((n, i) => { if (!zones[i].missing || n === this.name) this.zones.set(n, zones[i]); });
+    names.forEach((n, i) => { if (!zones[i].missing || n === this.name) { this.zones.set(n, zones[i]); this.known.set(n, zones[i]); } });
     if (this.main.missing && !this.scenarioDoc) throw new Error(`${this.name} was not found in this game`);
     this.link();
     return this;
   }
   // Where every zone is: a zone can be placed more than once, and zones can hold other zones.
   link() {
+    const names = [...new Set([this.name, ...(this.zoneList?.rows.map((r) => r.ZoneName) || [])])].filter((n) => this.known.has(n)); // zones added, taken out, or undone
+    if (names.join() !== [...this.zones.keys()].join()) { this.zones.clear(); for (const n of names) this.zones.set(n, this.known.get(n)); }
     for (const z of this.zones.values()) z.instances = [];
     const visit = (zone, chain, layers, depth) => {
       const inst = { zone, chain, layers, key: chain.map((r) => rowId(r)).join('.') || 'main' };
@@ -123,6 +125,8 @@ export class Stage {
   /** The colour of a star of this galaxy (see star-look.js), and the star whose layers it is played with. */
   starColor(no) { return starColor(this.game.id, this.name, this.scenarios?.rows || [], no, !!this.game.engine); }
   playedIn(no) { return this.scenarios && this.game.id === 'smg2' ? playedIn(this.scenarios.rows, no, !!this.game.engine) : no; }
+  /** Is a zone placed in a star? One that nothing places is shown in all of them. */
+  zoneIn(zoneName, no) { return !!this.zones.get(zoneName)?.instances.some((i) => i.layers.every(([z, l]) => this.layerOn(z, l, no))); }
   setLayer(zoneName, layer, no, on) {
     const row = this.scenarioRow(no), bit = 1 << layerBit(layer);
     if (!row || !this.scenarios.has(zoneName)) return;

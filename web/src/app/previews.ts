@@ -1,6 +1,7 @@
 // Pictures of galaxies and objects, drawn from the person's own game files by the same 3D view the
 // editor uses while nothing else is going on, and kept on disk for the next time. Those in sight come first; with time
 // to spare the rest of the list is made too, so that it is there when it is scrolled to.
+import { dialogs } from "./dialogs-store";
 import * as React from "react";
 import { api, disk } from "../../js/api.js";
 import { Game } from "../../js/core/game.js";
@@ -42,7 +43,7 @@ function engine() {
 function current() { const g = ed.game; if (game.modFiles !== g.modFiles || stamp !== ed.previewStamp) { game.modFiles = g.modFiles; game.listing.clear(); stamp = ed.previewStamp; } game.engine = g.engine; return game; }
 // Inside a galaxy the pictures wait for a moment in which nothing is being done.
 let touched = 0; for (const type of ["pointermove", "pointerdown", "wheel", "keydown"]) window.addEventListener(type, () => { touched = performance.now(); }, { capture: true, passive: true });
-const quiet = (ms: number) => performance.now() - touched > ms, busy = (kind: Kind) => !!ed.busy || (ed.workspace === "level" && !!ed.stage && (ed.loadingModels > 0 || (kind === "galaxy" && !quiet(2500))));
+const quiet = (ms: number) => performance.now() - touched > ms, busy = (kind: Kind) => !!ed.busy || (ed.workspace === "level" && !!ed.stage && (ed.loadingModels > 0 || (kind === "galaxy" && !quiet(dialogs.stack.some((d) => d.kind === "addZone") ? 250 : 2500))));
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function drawObject(job: Job): Promise<HTMLCanvasElement | null> {
   const assets = await (job.key.startsWith("now/") ? ed.library : objects).copies(job.name, job.look); try { return assets.length ? await view.portrait(assets) : null; } finally { view.keepPrograms(assets); assets.forEach((a: any) => a.dispose()); }
@@ -86,9 +87,11 @@ async function run() {
     }
   } finally { running = false; }
 }
+/** A zone that was just made is not on the disk yet: there is nothing to draw it from. */
+const saved = (name: string) => [...ed.stages.galaxies, ...ed.stages.zones].some((s: any) => s.name === name);
 /** The picture of a galaxy or object, or null until it is ready. Asking for it puts it in the queue. look: which of its colours an object has, when it is not the usual one. */
 export function usePreview(kind: Kind, name: string | null, look = kind === "object" && name ? colorFrame({ name }) : 0): string | null {
-  const key = name && ed.game ? keyOf(kind, name, look) : null, url = React.useSyncExternalStore(subscribe, () => (key ? urls.get(key) : null));
+  const key = name && ed.game && (kind === "object" || saved(name)) ? keyOf(kind, name, look) : null, url = React.useSyncExternalStore(subscribe, () => (key ? urls.get(key) : null));
   React.useEffect(() => {
     if (!key) return; if (kind === "object") last = name!; if (urls.has(key)) return;
     const j = jobs.get(key); if (j) Object.assign(j, { wanted: performance.now(), gone: false }); else jobs.set(key, { key, kind, name: name!, look, wanted: performance.now() }); nudge(); void run();

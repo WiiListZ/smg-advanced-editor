@@ -29,7 +29,7 @@ function IconButton({ tipKey, onClick, disabled, children, text }: { tipKey: str
   return <Hint {...tip(tipKey)} {...(text ? { text } : {})}><Button variant="ghost" size="icon" aria-label={tip(tipKey).title} className="size-8 text-muted-foreground hover:text-foreground" disabled={disabled} onClick={onClick}>{children}</Button></Hint>;
 }
 const small = "size-7 text-muted-foreground hover:text-foreground";
-const pickButton = "h-7 max-w-32 gap-1.5 px-2 text-xs data-[state=open]:bg-background data-[state=open]:shadow-sm @[1500px]:max-w-44 @[1750px]:max-w-56";
+const pickButton = "h-7 min-w-14 max-w-32 shrink gap-1.5 px-2 text-xs data-[state=open]:bg-background data-[state=open]:shadow-sm @[1500px]:max-w-44 @[1750px]:max-w-56";
 
 export function Toolbar() {
   useEditor();
@@ -85,7 +85,7 @@ export function Toolbar() {
       <div className="flex-1" />
 
       {/* Which star and which zone are shown */}
-      <Cluster id="shown" className="shrink-0">
+      <Cluster id="shown" className="min-w-0 shrink">
         {stars.length > 0 && <DropdownMenu>
           <Hint wrap title="Star shown" text="Every star switches layers of the galaxy on and off. This shows the galaxy as it is in one of them.">
             <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" data-star className={pickButton}><Star style={{ color: starTint(star?.ScenarioNo || 0) }} /><span className="truncate">{star ? ed.starTitle(stage.name, star.ScenarioNo) : "All layers"}</span><ChevronDown className="!size-3 opacity-60" /></Button></DropdownMenuTrigger>
@@ -99,12 +99,12 @@ export function Toolbar() {
           <Hint wrap title="Zone shown" text="The whole galaxy, or one zone alone. New things go into the zone shown alone.">
             <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className={cn(pickButton, v?.isolated && "bg-background shadow-sm")}><Layers3 /><span className="truncate">{v?.isolated ? zoneTitle(v.isolated) : "Whole galaxy"}</span><ChevronDown className="!size-3 opacity-60" /></Button></DropdownMenuTrigger>
           </Hint>
-          <DropdownMenuContent align="end" className="max-h-[70vh] overflow-y-auto"><DropdownMenuRadioGroup value={v?.isolated || ""} onValueChange={(x) => { ed.setIsolated(x || null); if (x) v.frameAll(); }}>
+          <DropdownMenuContent align="end" className="max-h-[70vh] overflow-y-auto"><DropdownMenuRadioGroup value={v?.isolated || ""} onValueChange={(x) => ed.editZone(x || null)}>
             <DropdownMenuRadioItem value="">Whole galaxy</DropdownMenuRadioItem><DropdownMenuSeparator /><DropdownMenuLabel>Only one zone</DropdownMenuLabel>{[...stage.zones.keys()].map((z: string) => <DropdownMenuRadioItem key={z} value={z}>{zoneTitle(z)}</DropdownMenuRadioItem>)}
           </DropdownMenuRadioGroup></DropdownMenuContent>
         </DropdownMenu>}
         <DropdownMenu>
-          <Hint wrap title="Kinds shown" text="Which kinds of things are drawn in the view."><DropdownMenuTrigger asChild><Button variant="ghost" size="sm" data-show className={pickButton}>Show <ChevronDown className="!size-3 opacity-60" /></Button></DropdownMenuTrigger></Hint>
+          <Hint wrap title="Kinds shown" text="Which kinds of things are drawn in the view."><DropdownMenuTrigger asChild><Button variant="ghost" size="sm" data-show className={cn(pickButton, "shrink-0")}>Show <ChevronDown className="!size-3 opacity-60" /></Button></DropdownMenuTrigger></Hint>
           <DropdownMenuContent align="end" className="w-56">{Object.entries(KINDS).map(([k, info]) => { const Icon = KIND_ICON[k]; return <DropdownMenuCheckboxItem key={k} checked={!!v?.show[k]} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => ed.setShow(k, !!on)}><Icon style={{ color: info.color }} /> {info.many}</DropdownMenuCheckboxItem>; })}<DropdownMenuSeparator /><DropdownMenuCheckboxItem data-gravity-arrows checked={ed.settings.gravityArrows !== false} disabled={!v?.show.gravity} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => { void ed.saveSettings({ gravityArrows: !!on }); ed.applyViewSettings(); }}><MoveDown style={{ color: KINDS.gravity.color }} /> Gravity arrows</DropdownMenuCheckboxItem><DropdownMenuCheckboxItem data-hole-areas checked={ed.settings.holeAreas !== false} disabled={!v?.show.object} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => { void ed.saveSettings({ holeAreas: !!on }); ed.applyViewSettings(); }}><Orbit style={{ color: HOLE_COLOR }} /> Reach of black holes</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator /><DropdownMenuCheckboxItem checked={!!v?.showSky} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => { v.showSky = !!on; v.layout(); ed.notify(); }}>Sky</DropdownMenuCheckboxItem><DropdownMenuCheckboxItem checked={!!v?.showGrid} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => { v.showGrid = !!on; v.dirty = true; ed.notify(); }}>Grid</DropdownMenuCheckboxItem></DropdownMenuContent>
         </DropdownMenu>

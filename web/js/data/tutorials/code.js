@@ -253,7 +253,7 @@ function onUpdate()
 end` },
       ] },
     ],
-    tips: ['Numbers of switches from 1000 up belong to the whole galaxy, the smaller ones to one zone.', '`switches.isOn(1002)` asks for a switch by its number, without connecting anything.'],
+    tips: ['Switches 1000 to 1127 belong to the whole galaxy, 0 to 127 to one zone.', '`switches.isOn(1002)` asks for a switch by its number, without connecting anything.'],
     problems: [['`self.switchA` is always false', 'The placed object has no switch yet: give it a number in the Inspector.'], ['`objects.make` gives `nil`', 'All the prepared ones are already in the level, or `objects.prepare` is missing at the top.']],
     next: ['switches', 'paths', 'script-game'],
   },

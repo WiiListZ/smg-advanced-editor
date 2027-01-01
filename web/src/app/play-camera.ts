@@ -51,7 +51,8 @@ export function cameraOn(at: THREE.Vector3): { zone: any; row: any; entry: any }
 }
 
 const BLANK = { version: 196631, camtype: "CAM_TYPE_XZ_PARA", angleA: Math.PI / 2, angleB: 0.3, dist: 1200, fovy: 45, camint: 120, uplay: 300, lplay: 800, gndint: 160, upper: 0.3, lower: 0.1, vpanuse: 1, pushdelay: 120, pushdelaylow: 120, udown: 120, "woffset.Y": 100, "vpanaxis.Y": 1, string: "" };
-const freeId = (t: any) => { const used = new Set(t.rows.map((r: any) => String(r.id))); let n = 0; while (used.has(`c:${hexId(n)}`)) n++; return n; };
+/** The first number that no camera of the zone has and that nothing in it asks for. */
+export const freeCamera = (zone: any, kind: "c" | "s" = "c") => { const used = new Set((zone.cameras?.rows || []).map((r: any) => String(r.id))), asked = new Set(kind === "c" ? zone.items("camarea").map((i: any) => i.row.Obj_arg0) : zone.items("start").map((i: any) => i.row.Camera_id)); let n = 0; while (used.has(`${kind}:${hexId(n)}`) || asked.has(n)) n++; return n; };
 const WALK = 780, FLY_KEYS: Record<string, [number, number]> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const CHASES = new Set(["CAM_TYPE_FOLLOW", "CAM_TYPE_WONDER_PLANET"]);
 
@@ -129,7 +130,7 @@ class PlayCamera {
   }
   /** A new camera for a zone, ready for a camera area. Returns its number. */
   add(zone: any, id?: string, like?: any) {
-    const t = zone.cameras, n = freeId(t), row: any = like ? { ...like } : { ...newRow(t), ...BLANK, version: t.rows[0]?.version ?? BLANK.version }; row.id = id || `c:${hexId(n)}`;
+    const t = zone.cameras, n = freeCamera(zone), row: any = like ? { ...like } : { ...newRow(t), ...BLANK, version: t.rows[0]?.version ?? BLANK.version }; row.id = id || `c:${hexId(n)}`;
     ed.edit("New camera", [t], () => { t.rows.push(row); }); ed.levelTab = "cameras"; ed.cameraTab = "play"; this.choose(zone, row); return n;
   }
   /** Asks how it should follow Mario, and makes one that shows what the 3D view shows now. */
@@ -137,7 +138,7 @@ class PlayCamera {
     if (!zone?.cameras) zone = this.zone?.cameras ? this.zone : this.all[0]?.z; if (!zone?.cameras) { toast.error("This zone has no table of cameras"); return; } const o = await dialogs.open("newCamera", { zone: zone.name }); if (!o) return; const { type, area } = o;
     const v = ed.viewport, view = v.pose(), look = view.target.clone().sub(view.eye).normalize(), hit = v.castRay(view.eye.clone(), look.clone()), under = hit || v.castRay(view.target.clone(), v.fly.up.clone().negate()), up = under ? under.normal.clone() : v.fly.up.clone(), at = under ? under.point.clone() : view.target.clone(), t = zone.cameras, zm = v.instanceMatrix(zone.instances[0]) as THREE.Matrix4, where = v.standOn(at, up, zm);
     const front = V(0, 0, 1).applyEuler(new THREE.Euler(...([where.dir_x, where.dir_y, where.dir_z].map((d: number) => d / DEG) as [number, number, number]), "ZYX")).transformDirection(zm), stand: any = { mario: at, up, front, zone: zm };
-    const n = freeId(t), row = { ...retype({ ...newRow(t), ...BLANK, version: t.rows[0]?.version ?? BLANK.version }, type, stand, view.eye, type === "CAM_TYPE_TOWER" ? at.clone().addScaledVector(front, -600) : null), id: `c:${hexId(n)}` } as any;
+    const n = freeCamera(zone), row = { ...retype({ ...newRow(t), ...BLANK, version: t.rows[0]?.version ?? BLANK.version }, type, stand, view.eye, type === "CAM_TYPE_TOWER" ? at.clone().addScaledVector(front, -600) : null), id: `c:${hexId(n)}` } as any;
     if (area) { try { ed.addItems([{ kind: "camarea", zone: zone.name, layer: "Common", values: { name: cameraAreaName(), ...where, scale_x: 2, scale_y: 2, scale_z: 2, Obj_arg0: n } }], "New camera and its area", { targets: [t], fn: () => t.rows.push(row) }); } catch (e) { ed.fail("The camera could not be added", e); return; } }
     else ed.edit("New camera", [t], () => { t.rows.push(row); });
     ed.levelTab = "cameras"; ed.cameraTab = "play"; v.sync(); this.choose(zone, row); this.tried = { at, up }; this.refresh(); this.bump();

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { ed, useEditor, KINDS, type Workspace } from "./editor";
 import { KIND_ICON } from "./common";
 import { dialogs, useDialogStack } from "./dialogs-store";
+import { canAddZones } from "./zones";
 import { showMovies } from "./movie-place";
 import { ADD_OBJECTS, modToolsOf, toolsOf, addable, cameraAreaName, closeApp, copyCameraCoords, createGalaxy, exportMod, playInDolphin, screenshot } from "./commands";
 import { DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
@@ -152,6 +153,7 @@ export function AddMenuItems({ Item, Separator, Sub = DropdownMenuSub, SubTrigge
     <Item onSelect={() => put("start", "Mario")}>{icon("start")}Start point</Item>
     <Item onSelect={() => put("path", "")}>{icon("path")}Path</Item>
     <Item onSelect={() => put("pos", "GeneralPos")}>{icon("pos")}Named position</Item>
+    {canAddZones() && <Item data-add-zone-menu onSelect={() => { ed.setWorkspace("level"); void dialogs.open("addZone"); }}>{icon("zone")}Zone…</Item>}
     {ed.gameId === "smg1" && <Item data-add-movie onSelect={() => showMovies()}><Film className="text-sky-300" />Movie…</Item>}
     <Sub><SubTrigger><BrickWall />Invisible solid</SubTrigger><SubContent>{(Object.keys(SHAPES) as Shape[]).map((k) => { const Icon = SHAPE_ICONS[k]; return <Item key={k} data-solid={k} onSelect={() => { ed.setWorkspace("level"); collision.stop(); collision.draw(k); }}><Icon className="size-4" />{SHAPES[k].label}</Item>; })}</SubContent></Sub>
     {ed.gle && <Sub><SubTrigger data-add-engine><Orbit />Galaxy Level Engine</SubTrigger><SubContent>{ENGINE_ITEMS.filter(([, , , newest]) => !newest || ed.engine > 2).map(([name, label, kind]) => <Item key={name} data-engine={name} onSelect={() => void addEngine(name)}>{icon(kind)}{label}</Item>)}</SubContent></Sub>}

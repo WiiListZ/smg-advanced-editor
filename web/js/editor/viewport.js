@@ -573,9 +573,15 @@ export class Viewport extends EventTarget {
     if (box.isEmpty()) box.setFromCenterAndSize(V().setFromMatrixPosition(e.world), new THREE.Vector3(200, 200, 200));
     return box;
   }
+  /** Most of what stands in a placed zone: things far away from the rest do not count. */
+  #contentsOf(zone) {
+    const at = [...this.entries.values()].filter((e) => (e.kind === 'object' || e.kind === 'mappart') && e.inst?.chain.at(-1) === zone.row && e.visible && !isSky(e.row.name)); if (!at.length) return null;
+    const p = at.map((e) => V().setFromMatrixPosition(e.world)), middle = new THREE.Vector3(...['x', 'y', 'z'].map((k) => p.map((v) => v[k]).sort((a, b) => a - b)[p.length >> 1])), box = new THREE.Box3();
+    at.map((e, i) => [e, p[i].distanceTo(middle)]).sort((a, b) => a[1] - b[1]).slice(0, Math.max(1, Math.ceil(at.length * 0.8))).forEach(([e]) => box.union(this.boundsOf(e))); return box.union(new THREE.Box3().setFromCenterAndSize(middle, new THREE.Vector3(1600, 1600, 1600))); // its models may still be loading
+  }
   focus(entries = this.selected(), { upright = true } = {}) {
     if (!entries.length) return this.frameAll();
-    const box = new THREE.Box3(); for (const e of entries) box.union(this.boundsOf(e));
+    const box = new THREE.Box3(); for (const e of entries) box.union((e.kind === 'zone' && this.#contentsOf(e)) || this.boundsOf(e));
     const s = box.getBoundingSphere(new THREE.Sphere());
     const up = upright && entries.length === 1 && entries[0].kind !== 'path' && entries[0].kind !== 'point' ? new THREE.Vector3(0, 1, 0).transformDirection(entries[0].pose) : null;
     this.fly.focus(s.center, Math.max(150, Math.min(s.radius, 40000)), up);

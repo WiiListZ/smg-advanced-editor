@@ -39,6 +39,11 @@ import { AddToPack, ImportPack, NewPack } from "@/views/code/Packs";
 import { ExportScripts, ImportScripts } from "@/views/code/ScriptFiles";
 import { NewScript } from "@/views/code/Scripts";
 import { CutsceneBuilder } from "@/views/code/CutsceneBuilder";
+import { StarsWindow } from "@/views/level/StarsWindow";
+import { LightsWindow } from "@/views/level/LightsWindow";
+import { SwitchesWindow } from "@/views/level/SwitchesWindow";
+import { SkyWindow } from "@/views/level/SkyWindow";
+import { AddZoneWindow } from "@/views/level/AddZoneWindow";
 import { UniqueObject } from "@/views/models/Unique";
 import { CollisionEditor } from "@/views/models/CollisionEditor";
 import { TextureEditor } from "@/views/models/TextureEditor";
@@ -66,6 +71,11 @@ const WINDOWS: Record<string, { size: string; bare?: boolean; body: (props: any)
   movies: { size: "flex h-[min(940px,95vh)] max-w-[min(1480px,97vw)] flex-col gap-0 overflow-hidden p-0", bare: true, body: (p) => <MoviesWindow {...p} /> },
   pictureCrop: { size: "max-w-[600px]", body: (p) => <PictureCrop {...p} /> },
   galaxySettings: { size: "flex h-[min(720px,92vh)] max-w-[min(1080px,96vw)] flex-col overflow-hidden", body: (p) => <GalaxySettings {...p} /> },
+  stars: { size: "flex h-[min(780px,94vh)] max-w-[min(1240px,96vw)] flex-col overflow-hidden", body: (p) => <StarsWindow {...p} /> },
+  sky: { size: "flex h-[min(780px,94vh)] max-w-[min(1160px,96vw)] flex-col overflow-hidden", body: (p) => <SkyWindow {...p} /> },
+  addZone: { size: "flex h-[min(700px,92vh)] max-w-[min(1060px,96vw)] flex-col overflow-hidden", body: (p) => <AddZoneWindow {...p} /> },
+  lights: { size: "flex h-[min(860px,94vh)] max-w-[min(1200px,96vw)] flex-col overflow-hidden", body: (p) => <LightsWindow {...p} /> },
+  switches: { size: "flex h-[min(780px,94vh)] max-w-[min(1080px,96vw)] flex-col overflow-hidden", body: (p) => <SwitchesWindow {...p} /> },
   renameGalaxy: { size: "max-w-[560px]", body: (p) => <RenameGalaxy {...p} /> },
   pickObject: { size: "flex h-[min(860px,93vh)] max-w-[min(1240px,96vw)] flex-col overflow-hidden", body: (p) => <PickObject {...p} /> },
   addObject: { size: "flex h-[min(860px,93vh)] max-w-[min(1240px,96vw)] flex-col overflow-hidden", body: (p) => <AddObject {...p} /> },
@@ -100,7 +110,7 @@ const WINDOWS: Record<string, { size: string; bare?: boolean; body: (props: any)
   importModel: { size: "flex h-[min(860px,94vh)] max-w-[min(1160px,96vw)] flex-col overflow-hidden", body: (p) => <ImportModelDialog {...p} /> },
 };
 /** Windows that change the game while they are open, as the tools do: leaving one asks about what was changed in it. */
-const EDITORS = new Set(["textures", "collision", "galaxyPicture", "song", "galaxySettings", "ghosts", "objectSounds"]);
+const EDITORS = new Set(["textures", "collision", "galaxyPicture", "song", "galaxySettings", "stars", "sky", "lights", "ghosts", "objectSounds"]);
 export function DialogHost() { return <>{useDialogStack().map((d) => <OneDialog key={d.id} entry={d} />)}</>; }
 
 class Boundary extends React.Component<{ close: () => void; children: React.ReactNode }, { error: Error | null }> {

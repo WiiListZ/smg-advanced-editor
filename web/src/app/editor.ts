@@ -99,7 +99,7 @@ class Editor {
   /** The Add panel over the 3D view: the group it opens with ("" for all), or null while closed. */
   snap = { move: 0, turn: 0, ground: false };
   // What the Inspector shows when it is not the selection: a camera or a light.
-  inspecting: { type: "camera"; zone: string; row: any } | { type: "light"; row: any } | null = null;
+  inspecting: { type: "camera"; zone: string; row: any } | null = null;
   problems: any[] = [];
   tableTarget: { path: string; inner: string } | null = null;
   textTarget: { doc: string; name?: string } | null = null;
@@ -554,10 +554,17 @@ class Editor {
   #syncQueued = false;
   #changed() {
     this.checkSoon();
-    if (!this.#syncQueued) { this.#syncQueued = true; queueMicrotask(() => { this.#syncQueued = false; void this.library?.refresh().then((names: string[]) => { if (names.length) { this.viewport?.reload(names); this.notify(); } void collision.refresh(); }); if (this.viewport?.stage) { this.viewport.sync(); this.selection = this.viewport.selected(); } this.notify(); }); }
+    if (!this.#syncQueued) { this.#syncQueued = true; queueMicrotask(() => { this.#syncQueued = false; void this.library?.refresh().then((names: string[]) => { if (names.length) { this.viewport?.reload(names); this.notify(); } void collision.refresh(); }); if (this.viewport?.stage) { this.viewport.sync(); this.selection = this.viewport.selected(); this.#zonesStay(); } this.notify(); }); }
     this.notify();
   }
 
+  #zoneNames = { stage: null as any, names: "" };
+  /** A zone was added, taken out or undone: the lights are read again, and nothing stays open on one that is gone. */
+  #zonesStay() {
+    const stage = this.stage, names = stage ? [...stage.zones.keys()].join() : "", was = this.#zoneNames; if (!stage || (was.stage === stage && was.names === names)) return; this.#zoneNames = { stage, names };
+    if (this.zone && !stage.zones.has(this.zone)) this.zone = stage.name; if (this.viewport.isolated && !stage.zones.has(this.viewport.isolated)) this.editZone(null);
+    if (was.stage === stage) void this.loadLights();
+  }
   menuAt: { x: number; y: number; spot: any } | null = null;
   applyViewSettings() { const v = this.viewport, s = this.settings; if (!v) return; v.fly.speed = s.flySpeed || 1; v.fly.sensitivity = s.lookSpeed || 1; v.dragOnSurface = s.dragToMove !== false; v.alignToSurface = s.alignToSurface === true; v.fly.hideCursor = s.hideCursor !== false; v.setLineWidth(s.lineWidth || 3); v.setGravityArrows(s.gravityArrows !== false); v.setHoleAreas(s.holeAreas !== false); v.setPathHandles(s.pathHandles !== false); v.setShowGizmo(s.showGizmo !== false); v.setHighlights(s.highlightSelected !== false, s.highlightHover !== false, s.highlightLines !== false, s.highlightFill === true); v.camera.fov = s.fov || 50; v.camera.updateProjectionMatrix(); v.dirty = true; }
   #checkTimer: any = 0;
@@ -612,11 +619,13 @@ class Editor {
   #speedTimer: any = 0; #hoverers = new Set<() => void>();
   subscribeHover = (fn: () => void) => { this.#hoverers.add(fn); return () => { this.#hoverers.delete(fn); }; };
   setLevelTab(id: string) {
-    if (this.levelTab === id) return; const from = this.levelTab; this.levelTab = id;
+    if (["stars", "sky", "lights", "switches"].includes(id)) return this.openLevelWindow(id);
+    if (this.levelTab === id) return; this.levelTab = id;
     collision.stop();
-    if (from === "lights") { this.viewport?.setLighting(this.lighting, null); if (this.inspecting?.type === "light") this.inspecting = null; }
     this.notify();
   }
+  /** What belongs to the galaxy as a whole opens in a window over the 3D view. */
+  openLevelWindow(id: string) { if (!this.stage || dialogs.stack.some((d) => !d.closing && d.kind === id)) return; collision.stop(); void dialogs.open(id); }
   /** The window with every object; what is chosen there is placed with the next click. */
   /** An object that is in no list, by the name the game knows it by. */
   async openAddByName(name = "", kind?: string) { if (!this.stage) return; this.setWorkspace("level"); const o = await dialogs.open("addByName", { name, kind }); if (o) void this.startPlacing(o.kind, o.name, o.values); }
@@ -627,6 +636,18 @@ class Editor {
   setPlaying(on: boolean) { this.playing = on; this.viewport?.setPlaying(on); this.notify(); }
   setShow(kind: string, on: boolean) { this.viewport?.setShow(kind, on); void this.saveSettings({ show: { ...this.viewport.show } }); }
   setIsolated(zone: string | null) { this.viewport?.setIsolated(zone); if (zone) this.zone = zone; this.notify(); }
+  #before: { stage: any; p: any; q: any; star: number; zone: string | null } | null = null;
+  /** One zone alone, at its own origin; null: the whole galaxy again, seen from where it was left. */
+  editZone(zone: string | null) {
+    const v = this.viewport; if (!v || (v.isolated || null) === zone) return; collision.stop();
+    if (zone && !v.isolated) this.#before = { stage: this.stage, p: v.camera.position.clone(), q: v.camera.quaternion.clone(), star: this.scenario, zone: this.zone };
+    v.select([]);
+    // When the star leaves the zone out, or most of what it holds, all its layers are shown.
+    if (zone && this.scenario) { const no = this.stage.playedIn(this.scenario), all = this.stage.zones.get(zone)?.items() || []; if (!this.stage.zoneIn(zone, no) || all.filter((i: any) => this.stage.layerOn(zone, i.layer, no)).length * 2 < all.length) this.setScenario(0); }
+    this.setIsolated(zone); if (zone) { v.frameAll(); return; }
+    const b = this.#before; this.#before = null; if (b?.stage !== this.stage) { v.frameAll(); return; }
+    v.camera.position.copy(b.p); v.camera.quaternion.copy(b.q); v.dirty = true; this.zone = b.zone; if (!this.scenario && b.star) this.setScenario(b.star); else this.notify();
+  }
   select(rows: any[], { focus = false } = {}) {
     const v = this.viewport; if (!v) return; if (collision.tool) collision.stop();
     const need = new Set<string>(); for (const it of rows) if (it.kind && v.show[it.kind] === false) need.add(it.kind);
@@ -774,7 +795,7 @@ class Editor {
   }
   copy() { const out = this.selection.filter((e) => e.kind !== "point").map((e) => ({ kind: e.kind, values: { ...e.row }, points: e.kind === "path" ? e.zone.pointsOf(e.row)?.rows.map((r: any) => ({ ...r })) : undefined, zone: e.zone.name, layer: e.layer })); if (out.length) { this.clipboard = out; toast(`Copied ${out.length} ${out.length === 1 ? "item" : "items"}`, { duration: 1500 }); } }
   paste() { if (!this.clipboard.length || !this.stage) return; const rows = this.addItems(this.clipboard.map(({ kind, values, points, ...rest }: any) => ({ kind, values, points, zone: this.stage.zones.has(rest.zone) ? rest.zone : undefined, layer: rest.layer })), `Paste ${this.clipboard.length} items`); this.#selectRows(rows); }
-  duplicate() { if (!this.selection.length) return; const keep = this.clipboard; const items = this.selection.filter((e) => e.kind !== "point").map((e) => ({ kind: e.kind, values: { ...e.row, l_id: undefined }, points: e.kind === "path" ? e.zone.pointsOf(e.row)?.rows.map((r: any) => ({ ...r })) : undefined, zone: e.zone.name, layer: e.layer })); this.clipboard = keep; if (items.length) this.#selectRows(this.addItems(items, `Duplicate ${items.length === 1 ? "" : items.length}`.trim())); }
+  duplicate() { if (!this.selection.length) return; const only = this.selection.length === 1 && this.selection[0]; if (only && only.kind === "zone" && this.stage.zoneList) { void dialogs.open("addZone", { way: "copy", zone: only.row.name }); return; } /* a zone stands in one place of a star: its copy has files of its own */ const keep = this.clipboard; const items = this.selection.filter((e) => e.kind !== "point").map((e) => ({ kind: e.kind, values: { ...e.row, l_id: undefined }, points: e.kind === "path" ? e.zone.pointsOf(e.row)?.rows.map((r: any) => ({ ...r })) : undefined, zone: e.zone.name, layer: e.layer })); this.clipboard = keep; if (items.length) this.#selectRows(this.addItems(items, `Duplicate ${items.length === 1 ? "" : items.length}`.trim())); }
   #selectRows(rows: any[]) { this.viewport.sync(); this.viewport.select(rows.map((r) => this.viewport.keyOfRow(r))); }
   selectAll() { const v = this.viewport; if (v) v.select([...v.entries.values()].filter((e: any) => e.visible && e.kind !== "point" && e.kind !== "path" && !isSky(e.row.name)).map((e: any) => e.key)); }
   drop() { const c = this.viewport?.dropToGround(); if (c?.length) this.setValues(c, "Drop to the ground"); else toast("There is no ground below"); }

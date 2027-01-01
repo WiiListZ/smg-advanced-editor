@@ -301,7 +301,7 @@ const FIRST = [
       { heading: '1. Switches (zone vs galaxy)' },
       { steps: [
         ['Wire switches in the galaxy Inspector.', 'Under **Switches**, assign `SW_A` or `SW_B` to link your script with native doors, stars, or buttons. Read or change them via `self.switchA` / `self.switchB`, or react in `onSwitchOn()` / `onSwitchOff()`.'],
-        ['Remember switch ranges.', 'Switch IDs `0–999` only work inside the same zone; IDs `1000+` are shared across the whole galaxy. You can also read/trigger any switch number directly with `switches.isOn(id)` and `switches.turnOn(id)`.'],
+        ['Remember switch ranges.', 'Switches `0` to `127` only work inside the same zone; `1000` to `1127` are shared across the whole galaxy. There are no others. You can also read/trigger any switch number directly with `switches.isOn(id)` and `switches.turnOn(id)`.'],
       ] },
       { heading: '2. Cutscenes, camera, screen & audio' },
       { steps: [
