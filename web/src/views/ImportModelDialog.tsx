@@ -8,6 +8,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/ui/select-box";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { collision, useCollision } from "@/app/collision";
 import { Row, SectionTitle } from "@/app/common";
 import { ed } from "@/app/editor";
@@ -98,6 +99,7 @@ export function ImportModelDialog({ file, path, replace, use, across = MINIATURE
         {!source && <button type="button" data-choose-model onClick={() => void choose()} className="absolute inset-3 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-md border border-dashed text-center hover:border-foreground/40">{busy ? <Loader2 className="size-7 animate-spin text-muted-foreground" /> : <FileUp className="size-7 text-muted-foreground" />}<span className="text-sm font-medium">Drop a 3D file here, or click to choose one</span><span className="max-w-xs text-xs leading-relaxed text-muted-foreground">.glb is best, because it holds its textures. Also .obj (drop its .mtl and pictures with it), .fbx, .dae and .stl.</span>{error && <span className="max-w-sm text-xs text-red-400">{error}</span>}</button>}
         {source && <div className="absolute inset-x-2 bottom-2 flex items-center gap-1"><Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => void choose()}><FileUp />Other file…</Button><span className="flex-1" />{second && coloured && <ByToggle className="w-52 bg-black/60" />}{second && <StageButton label="Colours of the surfaces" text="Shows over the model what each part does, with the colours of the collision editor." on={coloured} onClick={() => setColoured(!coloured)}><BrickWall /></StageButton>}{!sky && !mini && <StageButton label="Mario beside it" text="Shows how big it is." on={mario} onClick={() => setMario(!mario)}><PersonStanding /></StageButton>}</div>}
       </div>
+      {source && <Grip key={second ? "b" : "a"} id={second ? "import-materials" : "import-model"} of="after" gap={4} min={second ? 360 : 300} />}
       {source && second && <div className="w-[440px] shrink-0 overflow-y-auto pr-1"><MaterialSurfaces source={source} triangles={triangles} surfaces={surfaces} onChange={setSurfaces} chosen={chosen} onChoose={choose1} ticked={ticked} onTick={setTicked} /></div>}
       {source && !second && <div className="w-[360px] shrink-0 overflow-y-auto pr-1">
         {!replace && !mini && <><Row label="Name" text="The name the game uses: letters, digits and _, without spaces."><Input value={name} onChange={(e) => setName(e.target.value)} className={cn("h-8 text-xs", (bad || taken) && "border-red-500")} aria-label="Name" data-model-name /></Row>{(bad || taken) && <p className="m-0 mb-1 text-[11px] text-red-400">{taken ? "This name is already used." : "Use 2 to 31 letters, digits and _, starting with a letter."}</p>}

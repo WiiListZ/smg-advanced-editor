@@ -38,7 +38,7 @@ test("the pieces of code compile", () => {
 });
 test("search finds words in the title first", () => { expect((findTutorials(TUTORIALS, "gravity")[0] as any).id).toBe("gravity"); expect(findTutorials(TUTORIALS, "zzzz").length).toBe(0); });
 test("the button of each tutorial leads somewhere", () => {
-  const views = ["home", "galaxies", "worldmap", "gle", "models", "cutscenes", "text", "audio", "tables", "files", "syati", "mod", "import", "lessons", "movies"], level = readFileSync("web/src/views/LevelView.tsx", "utf8"), host = readFileSync("web/src/app/DialogHost.tsx", "utf8");
+  const views = ["home", "galaxies", "worldmap", "gle", "models", "screens", "cutscenes", "text", "audio", "tables", "files", "syati", "mod", "import", "lessons", "movies"], level = readFileSync("web/src/views/LevelView.tsx", "utf8"), host = readFileSync("web/src/app/DialogHost.tsx", "utf8");
   // A tab beside the 3D view, or a window over it.
   const windows = readFileSync("web/src/app/editor.ts", "utf8").match(/if \(\[([^\]]+)\]\.includes\(id\)\) return this\.openLevelWindow/)![1].match(/\w+/g)!; expect(windows.filter((w) => !host.includes(`\n  ${w}: {`))).toEqual([]);
   expect((TUTORIALS as any[]).map((t) => t.go[1] as string).filter((p) => (p.startsWith("level:") ? !level.includes(`["${p.slice(6)}", `) && !windows.includes(p.slice(6)) : !views.includes(p)))).toEqual([]);

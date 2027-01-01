@@ -131,7 +131,7 @@ end` },
       ] },
       { title: 'Things to give and to take', steps: [
         ['`self:dropCoins(5)`, `game.addLives(1)`, `player.heal(1)`, `player.become("fire")`.', 'The group **The player** under **What I can write** has everything that can be asked and done.'],
-        ['`self:dropStar()` makes the Power Star of the mission appear there.', 'The star needs its own object in the galaxy, as any star that appears later: the tutorial about stars explains it.'],
+        ['`self:dropStar()` makes the Power Star of the mission appear there.', 'The star needs its own object in the galaxy, as any star that appears later. In **Stars**, **Who gives this star** finds the script by itself, and can go to its object or open the script.'],
       ] },
     ],
     tips: ['`falls = true` lets gravity pull it; with `bumps = true` it only stops at walls and at the ground.', '`onHit` answers to everything that can hit an object, also shells and fireballs, and says what it was.'],

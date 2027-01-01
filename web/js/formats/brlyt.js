@@ -1,5 +1,5 @@
 // 2D layouts of the game (LayoutData/*.arc): BRLYT layouts, TPL textures and BRLAN animations, read
-// to draw balloons and menu screens like the game does.
+// to draw balloons and menu screens like the game does. layout-write.js writes them back.
 
 class View {
   constructor(d) { this.d = d; this.v = new DataView(d.buffer, d.byteOffset, d.byteLength); }
@@ -17,6 +17,7 @@ class View {
   magic(o) { return String.fromCharCode(...this.d.subarray(o, o + 4)); }
 }
 
+const cut = (r, o, size) => r.d.slice(o, o + size);
 const nameList = (r, at) => {
   const count = r.u16(at + 8), table = at + 12, out = [];
   for (let i = 0; i < count; i++) out.push(r.str(table + r.u32(table + i * 8)));
@@ -27,11 +28,11 @@ const rgba16 = (r, o) => [r.s16(o), r.s16(o + 2), r.s16(o + 4), r.s16(o + 6)];
 
 function parseMaterial(r, o) {
   const m = {
-    name: r.str(o, 20),
+    at: o, name: r.str(o, 20),
     black: rgba16(r, o + 0x14), white: rgba16(r, o + 0x1c), color2: rgba16(r, o + 0x24),
     konst: [0, 1, 2, 3].map((i) => rgba8(r, o + 0x2c + i * 4)),
   };
-  const flags = r.u32(o + 0x3c);
+  const flags = r.u32(o + 0x3c); m.flags = flags;
   let p = o + 0x40;
   const texMaps = flags & 0xf, texSRTs = (flags >> 4) & 0xf, texGens = (flags >> 8) & 0xf;
   m.textures = [];
@@ -48,8 +49,8 @@ function parseMaterial(r, o) {
   m.tevStages = (flags >> 18) & 0x1f;
   p += m.tevStages * 16;
   if ((flags >> 23) & 1) p += 4; // alpha compare
-  if ((flags >> 24) & 1) m.blend = { type: r.u8(p), src: r.u8(p + 1), dst: r.u8(p + 2), op: r.u8(p + 3) };
-  return m;
+  if ((flags >> 24) & 1) { m.blend = { type: r.u8(p), src: r.u8(p + 1), dst: r.u8(p + 2), op: r.u8(p + 3) }; p += 4; }
+  m.raw = cut(r, o, p - o); delete m.at; return m;
 }
 
 function paneBase(r, o, kind) {
@@ -82,12 +83,13 @@ export function parseBRLYT(data) {
   const r = new View(data);
   if (r.magic(0) !== 'RLYT') throw new Error('Not a BRLYT layout');
   const sections = r.u16(0xe);
-  const layout = { width: 608, height: 456, textures: [], fonts: [], materials: [], root: null, groups: [] };
+  const layout = { width: 608, height: 456, textures: [], fonts: [], materials: [], root: null, groups: [], /** What is written back as it was: the head, the sections before the panes and those after. */ head: cut(r, 0, r.u16(0xc)), before: [], after: [] };
   const stack = [];
   let last = null;
   let o = r.u16(0xc);
   for (let s = 0; s < sections && o < data.length; s++) {
-    const magic = r.magic(o), size = r.u32(o + 4);
+    const magic = r.magic(o), size = r.u32(o + 4), raw = cut(r, o, size);
+    if (!layout.root && !/^(pan|pic|txt|wnd|bnd)1$/.test(magic)) layout.before.push({ magic, raw }); else if (/^(grp|grs|gre)1$/.test(magic) || layout.after.length) layout.after.push({ magic, raw, ...(magic === 'grp1' ? { name: r.str(o + 8, 16), panes: Array.from({ length: r.u16(o + 24) }, (_, i) => r.str(o + 28 + i * 16, 16)) } : {}) }); else if (!/^(pan|pic|txt|wnd|bnd|pas|pae)1$/.test(magic)) last.more.push(raw);
     if (magic === 'lyt1') { layout.width = r.f32(o + 12); layout.height = r.f32(o + 16); }
     else if (magic === 'txl1') layout.textures = nameList(r, o);
     else if (magic === 'fnl1') layout.fonts = nameList(r, o);
@@ -95,7 +97,7 @@ export function parseBRLYT(data) {
       const count = r.u16(o + 8);
       for (let i = 0; i < count; i++) layout.materials.push(parseMaterial(r, o + r.u32(o + 12 + i * 4)));
     } else if (magic === 'pan1' || magic === 'pic1' || magic === 'txt1' || magic === 'wnd1' || magic === 'bnd1') {
-      const pane = paneBase(r, o, magic.slice(0, 3));
+      const pane = { ...paneBase(r, o, magic.slice(0, 3)), raw, /** Sections that belong to it, such as data of the program. */ more: [] };
       if (magic === 'pic1') Object.assign(pane, quad(r, o + PANE_END));
       else if (magic === 'txt1') {
         const p = o + PANE_END;
@@ -181,12 +183,12 @@ export function parseBRLAN(data) {
   if (r.magic(0) !== 'RLAN') throw new Error('Not a BRLAN animation');
   const sections = r.u16(0xe);
   let o = r.u16(0xc);
-  const anim = { frames: 0, loop: false, textures: [], panes: [] };
+  const anim = { frames: 0, loop: false, textures: [], panes: [], head: null, before: [] };
   for (let s = 0; s < sections && o < data.length; s++) {
     const magic = r.magic(o), size = r.u32(o + 4);
-    if (magic === 'pai1') {
+    if (magic !== 'pai1') anim.before.push(cut(r, o, size)); else {
       anim.frames = r.u16(o + 8);
-      anim.loop = !!r.u8(o + 10);
+      anim.loop = !!r.u8(o + 10); anim.head = cut(r, 0, r.u16(0xc));
       const timgCount = r.u16(o + 12), entryCount = r.u16(o + 14), entryTable = r.u32(o + 16);
       const timgTable = o + 20;
       for (let i = 0; i < timgCount; i++) anim.textures.push(r.str(timgTable + r.u32(timgTable + i * 4)));
@@ -207,7 +209,7 @@ export function parseBRLAN(data) {
               if (dataType === 2) { const q = first + j * 12; keys.push({ frame: r.f32(q), value: r.f32(q + 4), slope: r.f32(q + 8) }); }
               else { const q = first + j * 8; keys.push({ frame: r.f32(q), value: r.u16(q + 4), step: true }); }
             }
-            entry.tags.push({ type, index, target, keys });
+            entry.tags.push({ type, index, target, dataType, keys });
           }
         }
         anim.panes.push(entry);

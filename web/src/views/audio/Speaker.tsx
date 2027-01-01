@@ -23,7 +23,7 @@ export function SpeakerList({ s, now, onPick }: { s: any; now: string | null; on
     <div className="flex h-full flex-col">
       <div className="relative m-2 mb-1"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a sound" className="h-8 pl-8 text-xs" aria-label="Find a sound of the Wii Remote" /></div>
       <VirtualRows items={found} rowHeight={38} resetKey={q} show={found.findIndex((r) => r.name === now)} row={(r: any) => <button key={r.name} type="button" data-speaker-sound={r.name} onClick={() => onPick(r.name)} onDoubleClick={() => { onPick(r.name); setTimeout(() => (document.querySelector("[data-listen]") as HTMLElement)?.click(), 60); }} className={cn("flex h-[38px] w-full cursor-pointer items-center gap-2 rounded px-2 text-left hover:bg-accent", now === r.name && "bg-accent")}><Gamepad2 className="size-4 shrink-0 text-emerald-300" /><span className="min-w-0 flex-1"><span className="block truncate text-xs">{effectTitle(r.name)}</span><span className="block truncate text-[10px] text-muted-foreground">{(s.waves[r.wave].samples / s.waves[r.wave].rate).toFixed(2)} s</span></span></button>} />
-      <div className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{found.length} sounds</div>
+      <div className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{found.length} {found.length === 1 ? "sound" : "sounds"}</div>
     </div>
   );
 }

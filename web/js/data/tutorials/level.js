@@ -211,13 +211,14 @@ export const LEVEL = [
       ] },
       { title: 'Change a star', steps: [
         ['In the Galaxy tab press **Edit…** beside **Stars** and choose one.', 'The window shows its settings, and a small picture of the galaxy as it is in that star.'],
-        ['Under **What this star shows** tick the layers of each zone.', 'A dot means that the layer holds something, so an empty one is easy to see.'],
+        ['Under **What this star shows** tick the groups this star should have.', 'Each one says what is in it, which layer it is and which other stars have it. What is always there is only counted.'],
+        ['Point at a group and press the button at its end to find it.', 'The small picture goes there and marks its objects.'],
         ['Select objects and change their **Layer** in the Inspector.', 'Objects for one star only go into a layer that no other star uses.'],
       ] },
       { title: 'A new star', steps: [
         ['Press **New from this one**.', 'It starts with the same layers, and with a Power Star of its own beside the first one. A galaxy can have eight stars at most.'],
         ['Under **Who gives this star** choose a boss, a crystal or something else.', 'The star stays hidden until then. With **Nobody** it is there from the start.'],
-        ['Choose a free layer in the main zone, turn it on only here, and put the new things into it.', 'Then move its Power Star to where the mission ends.'],
+        ['Press **New layer for this star** under **What this star shows**.', 'It takes a layer no other star uses. Select the things that belong only to this star and choose that **Layer** in the Inspector, then move its Power Star to where the mission ends.'],
         ['Press **Rename…** to give it a name in every language.', 'The name appears when the star is chosen and in the pause menu.'],
         ['Set **Comet**, **Colour of the star** and **Music** when it needs them.', 'A comet brings its own rules, such as a time limit.'],
         ['@2 Write the **Time limit** in hours, minutes and seconds.', '**Same time for Luigi** copies it to the time Luigi has. With everything at 0 there is no limit.'],
@@ -329,7 +330,7 @@ export const LEVEL = [
       { title: 'A whole material at once', steps: [
         ['Press **Show** and look at the **Materials** list.', 'All the grass, all the stone: the quickest way to turn a green planet into ice.'],
         ['Choose a surface beside a material.', '**Different** means that its triangles do not all do the same.'],
-        ['For several at once tick them, or use `Ctrl+click` and `Shift+click`. Then choose **Surface** and **Footsteps** under the list.', 'All of them change in one step to undo.'],
+        ['For several at once tick them, or use `Ctrl+click` and `Shift+click`. Then choose what they do under the list: **Ground**, **Walls**, **Footsteps**, **Camera**. With none ticked these are about all of them.', 'All of them change in one step to undo.'],
       ] },
       { title: 'The sound of the steps', steps: [
         ['Press **Footsteps** above the list.', 'Colours, lists and brushes are about the sound now: grass, wood, metal, snow… What the ground does stays as it is.'],
@@ -346,7 +347,7 @@ export const LEVEL = [
       { title: 'Open it', steps: [
         ['Open **Tools** › **Models**, choose a model and then **Collision**.', 'What can be touched lies over the model, coloured by what it does. At the bottom you read how many triangles of each surface there are.'],
         ['Choose a surface beside a material.', 'For a whole material that is all: the grass is ice now, the stone is not.'],
-        ['Tick several materials to change them together, what they do and how steps sound on them.', '**Footsteps** above the list shows and changes the sound in place of the surface, also for the brushes.'],
+        ['Tick several materials to change them together, what they do and how steps sound on them.', 'Under the list are **Ground**, **Walls**, **Footsteps**, **Camera** and **Camera number**. The button beside Footsteps plays them. With no material ticked they are about all of them.'],
         ['For everything else press **Open the collision editor…**', 'From a galaxy it is a right click on the object, then **Edit its collision in a window…**'],
       ] },
       { title: 'In the window', steps: [

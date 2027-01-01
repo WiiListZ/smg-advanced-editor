@@ -8,6 +8,7 @@ import { DialogTitle } from "@/components/ui/dialog";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { SelectBox } from "@/components/ui/select-box";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { Hint, Row, SectionTitle } from "@/app/common";
 import { useActivityNote } from "@/app/discord-activity";
 import { ed, useEditor, type Entry } from "@/app/editor";
@@ -66,6 +67,7 @@ export function TextureEditor({ name: first, from = [], texture = 0, path, close
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">{T.map((x, k) => <button key={k} type="button" data-texture={x.name} title={`${x.name}\nDrop a picture here to use it instead`} onClick={() => setChosen(k)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, k)} className={cn("flex w-full cursor-pointer items-center gap-2 rounded-md p-1.5 text-left hover:bg-accent", k === i && "bg-accent")}><Pixels t={x} className="size-11 shrink-0" /><span className="min-w-0 flex-1"><span className="block truncate text-[11.5px]">{x.name}</span><span className="block text-[10.5px] text-muted-foreground">{x.width} × {x.height}</span></span></button>)}</div>
           {T.length > 1 && <div className="border-t p-1.5"><Button size="sm" variant="ghost" className="h-7 w-full justify-start text-xs" onClick={() => void saveTextures(T)}><FileDown />Save all as PNG…</Button></div>}
         </aside>
+        <Grip id="texture-list" min={150} max={38} />
         <div className="flex min-w-0 flex-1 flex-col">
           <Tools format={t?.format} />
           <ResizablePanelGroup direction="horizontal" autoSaveId="texture-editor" className="min-h-0 flex-1">
@@ -79,6 +81,7 @@ export function TextureEditor({ name: first, from = [], texture = 0, path, close
           </ResizablePanelGroup>
           <div className="flex h-8 shrink-0 items-center gap-x-4 overflow-hidden whitespace-nowrap border-t px-3 text-[11px] text-muted-foreground">{b.tool === "look" ? <><span>Drag: turn the model, move the picture</span><span>Click a part: choose its texture</span></> : <><span>Right button: turn the model, move the picture</span><span>Alt + click: take a colour</span><span>Shift + click on the picture: straight line</span><span>[ and ]: brush size</span></>}<span>Wheel: zoom</span></div>
         </div>
+        <Grip id="texture-side" of="after" min={240} max={38} />
         <aside className="flex w-[290px] shrink-0 flex-col gap-4 overflow-y-auto border-l p-3" data-paint>
           {live && t && m && <>
             <BrushOptions s={live} index={i} />

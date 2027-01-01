@@ -1,6 +1,6 @@
 // The top of the window: menus, what is open, and the window's own buttons (it has no native frame).
 import * as React from "react";
-import { BookOpenText, BrickWall, ChevronDown, ChevronLeft, ChevronRight, Copy, FileCog, FileUp, Film, Globe2, House, Import, LayoutGrid, List, Minus, Orbit, PackagePlus, Pencil, Share, Square, TextCursorInput, X } from "lucide-react";
+import { BookMarked, BookOpenText, BrickWall, ChevronDown, ChevronLeft, ChevronRight, Copy, FileCog, FileUp, Film, Globe2, House, Import, LayoutGrid, List, Minus, Orbit, PackagePlus, Pencil, Share, Square, TextCursorInput, X } from "lucide-react";
 import { Menubar, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarShortcut, MenubarSub, MenubarSubContent, MenubarSubTrigger, MenubarTrigger } from "@/components/ui/menubar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -23,6 +23,7 @@ import { importMod, modDetails, newMod, showMods } from "./mods";
 import { DiscordIcon, openDiscord } from "./discord-server";
 import { openGalaxy } from "./windows";
 import { reportProblem, updates } from "./updates";
+import { openWiki } from "./wiki";
 import { tutorialHere } from "@/views/help/Tutorials";
 
 export const hasWindow = () => !!(window as any).__winctl;
@@ -48,15 +49,17 @@ export function TitleBar() {
       <Menubar className="h-8 border-0 bg-transparent p-0 shadow-none">
         <MenubarMenu><MenubarTrigger>File</MenubarTrigger><MenubarContent>
           <MenubarItem data-open-folder onSelect={() => void ed.openFolder()}>Open folder…<MenubarShortcut>Ctrl+O</MenubarShortcut></MenubarItem>
+          <MenubarItem data-open-files onSelect={() => void ed.pickFiles()}>Open files…<MenubarShortcut>Ctrl+Shift+O</MenubarShortcut></MenubarItem>
           <MenubarItem onSelect={() => void ed.openXml()}>Open Riivolution XML…</MenubarItem>
+          {!ed.solo && ed.filesOnly && <MenubarItem data-close-files onSelect={() => void ed.closeMod()}>Close {ed.modName}</MenubarItem>}
           <MenubarSeparator />
-          {!ed.solo && <MenubarItem disabled={!ed.base} onSelect={() => void createGalaxy()}>New galaxy…<MenubarShortcut>Ctrl+Shift+N</MenubarShortcut></MenubarItem>}
+          {!ed.solo && <MenubarItem disabled={!ed.base || ed.filesOnly} onSelect={() => void createGalaxy()}>New galaxy…<MenubarShortcut>Ctrl+Shift+N</MenubarShortcut></MenubarItem>}
           <MenubarItem disabled={!ed.game} onSelect={() => void ed.save()}>Save<MenubarShortcut>Ctrl+S</MenubarShortcut></MenubarItem>
           <MenubarSeparator />
-          <MenubarItem disabled={!ed.game} onSelect={() => void playInDolphin()}>Play in Dolphin<MenubarShortcut>F5</MenubarShortcut></MenubarItem>
-          <MenubarItem disabled={!ed.game} onSelect={() => void ed.goTo("mod")}>Your changes</MenubarItem>
+          <MenubarItem disabled={!ed.game || ed.filesOnly} onSelect={() => void playInDolphin()}>Play in Dolphin<MenubarShortcut>F5</MenubarShortcut></MenubarItem>
+          <MenubarItem disabled={!ed.game || ed.filesOnly} onSelect={() => void ed.goTo("mod")}>Your changes</MenubarItem>
           <MenubarItem data-menu-backups onSelect={() => void dialogs.open("backups")}>Backups…</MenubarItem>
-          <MenubarItem disabled={!ed.base && !ed.mod} onSelect={() => void api.reveal(ed.inGame ? `${ed.base!.root}/files` : ed.mod?.path || ed.base!.root)}>{ed.modName ? "Show the folder of the mod" : "Show the folder of the game"}</MenubarItem>
+          <MenubarItem disabled={!ed.base && !ed.mod} onSelect={() => void api.reveal(ed.filesOnly ? ed.mod!.path.slice(7).split("|")[0] : ed.inGame ? `${ed.base!.root}/files` : ed.mod?.path || ed.base!.root)}>{ed.filesOnly ? "Show it in Explorer" : ed.modName ? "Show the folder of the mod" : "Show the folder of the game"}</MenubarItem>
           <MenubarSeparator />
           <MenubarItem onSelect={() => void dialogs.open("settings")}>Settings…<MenubarShortcut>Ctrl+,</MenubarShortcut></MenubarItem>
           {native && <MenubarItem onSelect={() => void closeApp()}>{ed.solo ? "Close this galaxy" : "Exit"}</MenubarItem>}
@@ -100,16 +103,18 @@ export function TitleBar() {
           <MenubarItem data-menu-list onSelect={() => showMods()}><List />Your mods…</MenubarItem>
           <MenubarItem onSelect={() => importMod()}><Import />Import a mod…</MenubarItem>
           <MenubarSeparator />
-          <MenubarItem disabled={!ed.game} data-menu-export onSelect={() => void exportMod()}><Share />{ed.modName ? "Export the mod…" : "Share as a mod…"}</MenubarItem>
-          {ed.modName && <MenubarItem onSelect={() => void modDetails(ed.mod!)}><Pencil />Name and details…</MenubarItem>}
-          <MenubarItem onSelect={() => void dialogs.open("riivolution")}><FileCog />Riivolution menu…</MenubarItem>
-          {modToolsOf(ed.gameId).map((w) => <MenubarItem key={w.id} disabled={!ed.game && w.id !== "syati"} onSelect={() => void ed.goTo(w.id as Workspace)}><w.icon />{w.label}</MenubarItem>)}
-          {!ed.solo && ed.modName && <><MenubarSeparator /><MenubarItem data-menu-close onSelect={() => void ed.closeMod()}><X />Close {ed.modName}</MenubarItem></>}
+          <MenubarItem disabled={!ed.game || ed.filesOnly} data-menu-export onSelect={() => void exportMod()}><Share />{ed.modName && !ed.filesOnly ? "Export the mod…" : "Share as a mod…"}</MenubarItem>
+          {ed.modName && !ed.filesOnly && <MenubarItem onSelect={() => void modDetails(ed.mod!)}><Pencil />Name and details…</MenubarItem>}
+          <MenubarItem disabled={ed.filesOnly} onSelect={() => void dialogs.open("riivolution")}><FileCog />Riivolution menu…</MenubarItem>
+          {modToolsOf(ed.gameId).map((w) => <MenubarItem key={w.id} disabled={ed.filesOnly || !ed.game && w.id !== "syati"} onSelect={() => void ed.goTo(w.id as Workspace)}><w.icon />{w.label}</MenubarItem>)}
+          {!ed.solo && ed.modName && !ed.filesOnly && <><MenubarSeparator /><MenubarItem data-menu-close onSelect={() => void ed.closeMod()}><X />Close {ed.modName}</MenubarItem></>}
         </MenubarContent></MenubarMenu>
         <MenubarMenu><MenubarTrigger>Help</MenubarTrigger><MenubarContent>
           <MenubarItem onSelect={() => void dialogs.open("help")}>Guide<MenubarShortcut>F1</MenubarShortcut></MenubarItem>
           <MenubarItem onSelect={() => void dialogs.open("help", { tab: "tutorials", tutorial: tutorialHere() })}>Tutorials</MenubarItem>
           {ed.gameId !== "smg1" && <MenubarItem onSelect={() => openLessons()}>Learn scripting</MenubarItem>}
+          <MenubarItem onSelect={() => openWiki()} data-menu-wiki><BookMarked />Wiki (the whole guide)</MenubarItem>
+          {ed.gameId !== "smg1" && <MenubarItem onSelect={() => openWiki("scripts")} data-menu-wiki="scripts"><BookMarked />Wiki: Lua scripting</MenubarItem>}
           <MenubarItem onSelect={() => void dialogs.open("help", { tab: "shortcuts" })}>Keyboard and mouse<MenubarShortcut>Ctrl+/</MenubarShortcut></MenubarItem>
           <MenubarSeparator />
           <MenubarItem onSelect={openDiscord} data-discord><DiscordIcon />Discord server (help and questions)</MenubarItem>

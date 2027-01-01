@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { ed, useEditor } from "@/app/editor";
 import { Row, useJob } from "@/app/common";
 import { ObjectStage } from "@/app/model-stage";
@@ -21,7 +22,7 @@ import { useStageStays } from "./LiveView";
 
 export type ZoneWay = "new" | "copy" | "game";
 const WAYS: [ZoneWay, string, string][] = [["new", "New", "With nothing in it but the planet you choose"], ["copy", "Copy of a zone", "The same things, in files of its own: changing it changes no other galaxy"], ["game", "Zone of the game", "As it is: a change to it is seen in every galaxy that has it"]];
-function ZonePicture({ name, className }: { name: string; className?: string }) { const url = usePreview("galaxy", name); return <span className={cn("flex items-center justify-center overflow-hidden rounded bg-[#1d1f23]", className)}>{url ? <img src={url} alt="" draggable={false} className="size-full object-cover" /> : <Layers3 className="size-5 text-muted-foreground/60" />}</span>; }
+export function ZonePicture({ name, className }: { name: string; className?: string }) { const url = usePreview("galaxy", name); return <span className={cn("flex items-center justify-center overflow-hidden rounded bg-[#1d1f23]", className)}>{url ? <img src={url} alt="" draggable={false} className="size-full object-cover" /> : <Layers3 className="size-5 text-muted-foreground/60" />}</span>; }
 
 export function AddZoneWindow({ way: asked, zone, close }: { way?: ZoneWay; zone?: string; close: (ok?: boolean) => void }) {
   useEditor(); const here = useStageStays(() => close()), game = ed.game, [way, setWay] = React.useState<ZoneWay>(asked || "new"), [title, setTitle] = React.useState(""), [copyTitle, setCopyTitle] = React.useState<string | null>(null), [chosen, setChosen] = React.useState<string | null>(null), [q, setQ] = React.useState(""), [picked, setPicked] = React.useState<string | null>(zone || null), [busy, setBusy] = React.useState(false);
@@ -43,12 +44,14 @@ export function AddZoneWindow({ way: asked, zone, close }: { way?: ZoneWay; zone
       <div className="flex min-h-0 flex-1 gap-4" data-add-zone-window>
         {way === "new" ? <>
           <div className="flex w-[340px] shrink-0 flex-col">{nameRow(title, setTitle)}{files}<Row label="Planet" text="With its gravity. Everything else is added later, in the 3D view."><PickText name="Planet" value={planet} free={false} none="None" title={planets.find((o) => o.name === planet)?.title} options={[{ value: "", title: "None" }, ...planets.map((o) => ({ value: o.name, title: o.title, group: round.has(o.name) ? "Round" : "Other shapes" }))]} onValue={setChosen} /></Row></div>
+          <Grip id="new-zone" gap={4} min={280} />
           {planet ? <ObjectStage key={planet} kind="object" name={planet} className="min-h-0 min-w-0 flex-1" fallback={<Layers3 className="size-6" />} /> : <div className="flex min-w-0 flex-1 items-center justify-center rounded-md border text-xs text-muted-foreground">An empty zone</div>}
         </> : <>
           <div className="flex min-w-0 flex-1 flex-col rounded-md border">
             <div className="relative shrink-0 border-b p-2"><Search className="absolute left-4.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Find a zone, or a galaxy that has it" aria-label="Find a zone" className="h-8 pl-7 text-xs" /></div>
             <div className="grid min-h-0 flex-1 auto-rows-[118px] grid-cols-4 gap-1.5 overflow-y-auto p-1.5">{list.map((z: any) => <button key={z.name} type="button" data-zone={z.name} title={z.name} aria-pressed={picked === z.name} onClick={() => { setPicked(z.name); setCopyTitle(null); }} onDoubleClick={() => { if (way === "game") void add(); }} className={cn("flex min-w-0 cursor-pointer flex-col gap-1 rounded-md border bg-card p-1 text-left hover:border-foreground/30", picked === z.name && "ring-2 ring-ring")}><WhenSeen className="block h-[72px] w-full shrink-0">{() => <ZonePicture name={z.name} className="size-full" />}</WhenSeen><span className="line-clamp-1 px-0.5 text-[11px] leading-tight">{z.title}</span><span className="line-clamp-1 px-0.5 text-[10px] leading-tight text-muted-foreground">{inHere(z.name) ? "In this galaxy" : usersOf(z.name).slice(0, 1).map((g) => ed.galaxyTitle(g))}</span></button>)}{!list.length && <p className="col-span-4 py-6 text-center text-xs text-muted-foreground">No zone with this name.</p>}</div>
           </div>
+          <Grip id="add-zone" of="after" gap={4} min={260} />
           <div className="flex w-[330px] shrink-0 flex-col gap-3 overflow-y-auto text-xs">{picked && <>
             <ZonePicture key={picked} name={picked} className="h-[155px] w-full shrink-0" />
             <div><div className="text-sm font-semibold">{zoneTitle(picked)}</div><div className="font-mono text-[11px] text-muted-foreground">{picked}</div></div>

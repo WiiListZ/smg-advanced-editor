@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/ui/select-box";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { CodeBox } from "@/app/code-box";
 import { Empty, SectionTitle } from "@/app/common";
 import { dialogs } from "@/app/dialogs-store";
@@ -82,15 +83,16 @@ export function FromCpp({ path = "", pick = "", modules, close }: { path?: strin
     {ready === false && !busy ? <Empty icon={Download} title="The headers of the game are needed" text="They say what the classes and the functions named by a module are. They are downloaded once from the GitHub page of Syati, about 5 MB, and stay on this computer."><Button size="sm" data-get-headers onClick={() => void download()}><Download />Download them</Button>{error && <p className="m-0 text-xs text-red-300">{error}</p>}</Empty>
       : ready === null || busy ? <Waiting text={busy ? "Downloading" : "Reading the headers of the game"} />
       : !root && !given ? <Empty icon={FolderOpen} title="Where is the module?" text="A folder with ModuleInfo.json and the files of the source, or a folder that holds several of them. A .zip from GitHub can be dropped on the window as it is."><Button size="sm" data-choose-cpp onClick={() => void choose()}><FolderOpen />Choose the folder…</Button></Empty>
-      : <><SyatiNews className="shrink-0" after={() => { done.current.clear(); setNow(null); setReady(null); void haveHeaders().then(setReady); }} /><div className="grid min-h-0 flex-1 grid-cols-[250px_1fr] gap-4">
-        <div className="flex min-h-0 flex-col gap-2">
+      : <><SyatiNews className="shrink-0" after={() => { done.current.clear(); setNow(null); setReady(null); void haveHeaders().then(setReady); }} /><div className="flex min-h-0 flex-1 gap-4">
+        <div className="flex min-h-0 w-[250px] shrink-0 flex-col gap-2">
           <Button size="sm" variant="secondary" className="h-8 shrink-0" title={root} onClick={() => void choose()}><FolderOpen />{given ? "Choose a folder…" : "Another folder…"}</Button>
           <nav aria-label="Modules" className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto rounded-md border p-1">{!list ? <Loader2 className="m-3 size-4 animate-spin text-muted-foreground" /> : !list.length ? <p className="m-0 p-2 text-xs text-muted-foreground">{error || "No module here: its folder has a file named ModuleInfo.json."}</p>
             : <>{list.length > 1 && <div className={cn("mb-1 flex items-center gap-2 rounded border-b px-2 py-1.5 text-xs", at === ALL && "bg-accent")}><Checkbox checked={on.size === list.length ? true : on.size ? "indeterminate" : false} onCheckedChange={(x) => tick(list.map((m) => m.folder), x === true)} aria-label="All modules" data-cpp-all /><button type="button" disabled={!on.size} onClick={() => setAt(ALL)} className="min-w-0 flex-1 cursor-pointer truncate text-left disabled:cursor-default" data-cpp-chosen={on.size}>{on.size ? `${on.size} of ${list.length} chosen` : <span className="text-muted-foreground">Choose several</span>}</button></div>}
               {list.map((m) => { const r = done.current.get(m.folder); return <div key={m.folder} className={cn("flex items-center gap-2 rounded px-2 text-xs hover:bg-accent", m.folder === at && "bg-accent")}>{list.length > 1 && <Checkbox checked={on.has(m.folder)} onCheckedChange={(x) => tick([m.folder], x === true)} aria-label={`Choose ${m.name}`} data-cpp-tick={m.folder} />}<button type="button" data-cpp={m.folder} aria-pressed={m.folder === at} onClick={() => setAt(m.folder)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5 text-left"><span className="min-w-0 flex-1 truncate">{m.name}</span>{r?.kept ? <Check aria-label="Kept" className="size-3.5 shrink-0 text-emerald-400" /> : r && bad(r) ? <CircleAlert aria-label="Something to look at" className="size-3.5 shrink-0 text-amber-300" /> : null}</button></div>; })}</>}</nav>
         </div>
-        {!wanted.length ? <div /> : !sees ? <Waiting text={next ? (wanted.length > 1 ? `Reading ${next.name}, ${read + 1} of ${wanted.length}` : `Reading ${next.name}`) : "Putting the scripts together"} />
-          : at === ALL ? <Several key={key} modules={wanted} results={done.current} plan={now!} where={where} get={get} close={close} /> : <One key={key} m={wanted[0]} r={done.current.get(at)} plan={now!} where={where} get={get} again={again} close={close} />}
+        <Grip id="from-cpp" gap={4} min={180} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-1">{!wanted.length ? <div /> : !sees ? <Waiting text={next ? (wanted.length > 1 ? `Reading ${next.name}, ${read + 1} of ${wanted.length}` : `Reading ${next.name}`) : "Putting the scripts together"} />
+          : at === ALL ? <Several key={key} modules={wanted} results={done.current} plan={now!} where={where} get={get} close={close} /> : <One key={key} m={wanted[0]} r={done.current.get(at)} plan={now!} where={where} get={get} again={again} close={close} />}</div>
       </div></>}
   </>;
 }

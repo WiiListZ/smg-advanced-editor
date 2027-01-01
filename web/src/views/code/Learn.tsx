@@ -2,6 +2,7 @@
 // paired with a live sandbox and the 3D Try-it simulator.
 import * as React from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Copy, FileCode2, FilePlus2, FlaskConical, Play, RotateCcw, Search, TriangleAlert } from "lucide-react";
+import { WikiButton } from "@/app/wiki";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,6 +93,7 @@ export function Learn() {
           </div>
           <div className="shrink-0 border-t p-2">
             <Button size="sm" variant="ghost" className="h-7 w-full justify-start px-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => void dialogs.open("help", { tab: "tutorials", tutorial: "script" })}><BookOpen className="size-3.5" />Step-by-step guides…</Button>
+            <WikiButton page="reference" label="Every function (Wiki)" className="h-7 w-full justify-start px-2 text-xs text-muted-foreground hover:text-foreground [&_svg]:size-3.5" />
           </div>
         </nav>
       </ResizablePanel>

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { ed } from "@/app/editor";
 import { PanelHead } from "@/app/common";
 import { dialogs } from "@/app/dialogs-store";
@@ -44,11 +45,13 @@ export function Draft() {
     <div className="flex h-full flex-col" data-draft aria-busy={busy}>
       <PanelHead icon={Clapperboard} title="New cutscene"><Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => s.endDraft()}><X />Cancel</Button></PanelHead>
       <div ref={box} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/40"><canvas ref={canvas} data-draft-picture width={Math.min(1280, size[0] * 2)} height={Math.min(720, size[1] * 2)} className="rounded-sm bg-black" style={{ width: size[0], height: size[1] }} /></div>
+      <Grip id="new-cutscene-choices" of="after" tall min={150} max={70} />
       <div className="flex h-[46%] min-h-0 shrink-0 border-t bg-sidebar text-xs">
         <div className="flex w-64 shrink-0 flex-col border-r p-2"><div className="px-2 pb-1.5 pt-0.5 font-medium">What happens first?</div>
           {FIRST.map(([id, label, Icon, color]) => <button key={id} type="button" data-first={id} aria-pressed={first === id} className={cn(item, "py-2", first === id && "bg-accent font-medium")} onClick={() => { setFirst(id); setWho(null); setSome(null); setQ(""); over.current = null; }}><Icon className="size-4 shrink-0" style={{ color }} />{label}</button>)}
           {v2 && <button type="button" data-lua-cutscene className={cn(item, "mt-auto text-muted-foreground")} onClick={() => { s.endDraft(); void openCutsceneBuilder(); }}><Code2 className="size-4 shrink-0" />As a Lua script…</button>}
         </div>
+        <Grip id="new-cutscene" min={170} />
         <div className="flex min-w-0 flex-1 flex-col p-2" onPointerLeave={() => point(null)}>
           <div className="flex h-8 shrink-0 items-center gap-2 px-1 pb-1.5"><span className="min-w-0 flex-1 truncate font-medium">{who || some ? <><button type="button" className="mr-2 cursor-pointer text-muted-foreground hover:text-foreground" onClick={() => { setWho(null); setSome(null); }}>‹ Somebody else</button>{who ? `What does ${who.title} do?` : `Which ${some.title}?`}</> : choice[4]}</span>
             {!who && !some && (first === "copy" || all.length > 12) && <div className="relative w-52"><Search className="absolute left-2 top-1.5 size-3.5 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find" aria-label="Find" className="h-7 pl-7 text-xs" /></div>}</div>

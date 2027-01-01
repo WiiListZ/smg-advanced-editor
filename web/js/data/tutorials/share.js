@@ -34,7 +34,7 @@ export const SHARE = [
         ['Add, repeat, move or delete rows with the buttons above.', 'In some tables the order counts: the text beside the title says so.'],
       ] },
     ],
-    tips: ['Tables, the 3D view and the other windows show the same things: a change made in one is seen in the others at once.', '`Ctrl+Z` works here too, cell by cell.'],
+    tips: ['Tables, the 3D view and the other windows show the same things: a change made in one is seen in the others at once.', '`Ctrl+Z` works here too, cell by cell.', 'Drag the line between two parts to make one of them wider, and double-click it to put it back. This works in every editor, and the sizes are kept.'],
     problems: [['The game stops after a change', 'Use **Put the original back**, then make the changes again a few at a time. A name the game does not know is the usual reason.'], ['The CSV gives strange letters', 'Save it from the spreadsheet as CSV UTF-8.']],
     next: ['files', 'database'],
   },
@@ -43,8 +43,14 @@ export const SHARE = [
     parts: [
       { title: 'Look inside', steps: [
         ['Open **Tools** › **Files** and choose a file.', 'Most are archives (.arc): their files are listed, and choosing one shows it: a picture, a sound, a table, a text.'],
-        ['Press the button that opens it in its own window.', '**Open in Models**, **Open in Dialogue**, **Open in Tables**, **Open in Audio**, **Open in the galaxy editor**. It is easier there than on the bytes.'],
+        ['Press the button that opens it in its own window.', '**Open in Models**, **Open in Screens and HUD**, **Edit the picture**, **Open in Dialogue**, **Open in Tables**, **Open in Audio**, **Open in the galaxy editor**. It is easier there than on the bytes.'],
         ['Turn on **Only what the mod changes** to see your files alone.', 'They are marked with **Changed by you** in the whole list as well.'],
+      ] },
+      { title: 'Files from anywhere', steps: [
+        ['Drop files or a whole folder on the window, or press **File** › **Open files…**', 'An archive, a model, a table, a text, a song: the editor sees what it is. A folder is shown with everything in it, and each of its files opens.'],
+        ['Change them with the same windows as always, then save.', 'They are written where they are. The game and your mods are not touched.'],
+        ['Press **Associate game files** in **Settings**.', 'From then on Explorer opens every kind of file the editor knows here with a double click. **Remove association** gives them back.'],
+        ['Press **File** › **Close** to go back to the game.', 'A file that belongs to your game or to one of your mods opens there from the start, with everything around it.'],
       ] },
       { title: 'Take out and put in', steps: [
         ['Press **More** › **Save a copy…**.', 'For the whole archive or for one file inside it. Pictures can be saved as PNG.'],

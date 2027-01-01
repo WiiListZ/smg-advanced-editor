@@ -1,0 +1,13 @@
+// Which message of the game stands in which text of a screen. The messages have the name of their screen in front
+// ("PauseMenu_BackGame", in Galaxy 1 "Layout_PauseMenuBackGame") and the texts are called almost the same; those that are not are here.
+const NUMBERS = { Count3: 'Three', Count2: 'Two', Count1: 'One', CountGo: 'Go' }, ASK = { Left: 'System_Save00_No', Right: 'System_Save00_Yes', Confirm: 'System_Save00' };
+const KEYS = {
+  AirMeter: { Title: 'Air' }, FlyMeter: { Title: 'Fly' }, HitPointMeter: { Title: 'Life' }, SuddenDeathMeter: { Title: 'Life' }, AllStarList: { Title: 'AllStarList_Title' }, BackButton: { '': 'Back' }, BatteryInfo: { Battery: 'P1', Battery2: 'P2' }, DPDPointerNumber: { '1P': 'P1', '2P': 'P2' },
+  FileInfo: { CompleteNum: 'Complete' }, FileSelect: { '2P': 'Icon2P' }, GalaxyDetail: { Unknown: 'GalaxyInfo_Unknown' }, GalaxyInfo: { Unknown: 'GalaxyInfo_Unknown' }, GalaxySelect: { Start: ['StartGalaxy', 'Start'] }, GetStar: { GetStar: ['Star', 'GetStar_PowerStar'], GetGStar: 'GStar' }, IconAButton: { IconA: 'Layout_SystemTalk' },
+  LuigiLetter: { Body: 'LuigiTxt' }, PeachLetter: { Body: 'PeachLetter_001' }, MapGrandGalaxy: { DomeNumber1: 'One', DomeNumber2: 'Two', DomeNumber3: 'Three', DomeNumber4: 'Four', DomeNumber5: 'Five', DomeNumber6: 'Six' }, MapTitle: { Title: 'GalaxyMap_GrandGalaxyMap', Guidance: 'Guide' }, MapGalaxyZoomButton: { Out: 'OutText' }, MiiSelect: { MiiChange: 'Change' },
+  P2Manual: { '1P1': 'P1', '2P1': 'P2', '2P2': 'P2', '2P3': 'P2', '2P4': 'P2', '2P5': 'P2', Title: '2PGuidanceTitle001', Text: '2PGuidance001' }, PauseMenu: { 1: 'BackGame', 2: ['ButtonBackWorldMap', 'PauseMenu_ButtonBackAstroDome'] }, PointerGuidance: { PG: 'Frame1', PG1: 'Frame2' }, PressStart: { Start: 'PressAB' }, PrologueText: { Text00: 'Pro00', Text01: 'Pro01' },
+  Race: { ...NUMBERS, BestTime: 'BeTime', Fourth: 'Forth', th: 'Rth', fth: 'Fth' }, RetryButton: { 1: 'BackUp', 2: 'BackDown' }, ScenarioSelect: { RTime: 'RaceTime' }, ScoreCounter: { Time: 'Score', HiHead: 'HiScore' }, StarPieceBank: { U: 'UText', D: 'DText', L: 'LButton', R: 'RButton' }, StartCountdown: NUMBERS, SupportPlayGuidance: { '2P': '2P' }, SysInfoWindow: ASK, SysInfoWindowMini: ASK, TimeLimit: { Time: 'TLimit' },
+};
+const low = (s) => s.toLowerCase();
+/** The names a message can have, the first that exists counts. name: of the part, without its language. */
+export function wordNames(screen, name) { const part = name.replace(/^(Txt|Text|Tex|Sha|Inf)(?=.|$)/, ''), own = KEYS[screen]?.[part], keys = own === undefined ? [part] : [own].flat(); return keys.filter(Boolean).flatMap((k) => [`${screen}_${k}`, `Layout_${screen}${k}`, k]).map(low); }

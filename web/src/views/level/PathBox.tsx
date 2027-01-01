@@ -61,3 +61,12 @@ export function Followers({ e }: { e: Entry }) {
     {!all && list.length > 6 && <button type="button" className="cursor-pointer self-start text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setAll(true)}>{list.length - 6} more</button>}
   </div></FieldRow>;
 }
+
+/** The path a point is of, and what follows it. */
+export function OfPath({ e }: { e: Entry }) {
+  const p = e.path!, n = p.zone.pointsOf(p.row)?.rows.length || 0;
+  return <><FieldRow label="Path" help={`Point ${(e.index ?? 0) + 1} of ${n}${p.row.closed === "CLOSE" ? ", closed" : ""}.`}><div className="flex items-center gap-1.5" data-of-path={p.row.l_id}>
+    <span className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs"><Route className="size-3.5 shrink-0" style={{ color: colorOf("path", p.row) }} /><span className="truncate" title={pathLabel(p)}>{pathLabel(p)}</span></span>
+    <Hint title="Select the path" text="All of it: its name, its options and every point."><Button size="sm" variant="secondary" className="h-7 shrink-0 gap-1.5 px-2.5 text-xs" data-select-path onClick={() => ed.select([p], { focus: true })}><Route />Show it</Button></Hint>
+  </div></FieldRow><Followers e={p} /></>;
+}

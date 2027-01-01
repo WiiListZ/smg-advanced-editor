@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { Empty, Hint, SectionTitle, sizeText, useJob } from "@/app/common";
 import { useActivityNote } from "@/app/discord-activity";
 import { dialogs } from "@/app/dialogs-store";
@@ -75,6 +76,7 @@ export function MoviesWindow({ path, create, close, guard }: { path?: string; cr
       </div>
       <div className="flex min-h-0 flex-1">
         <List list={list} onOpen={(p) => { if (p !== m.path) void m.open(p); }} onNew={() => void newMovie()} />
+        <Grip id="movies" min={150} max={38} />
         <section className={cn("relative flex min-w-0 flex-1 flex-col", over && "outline-dashed outline-1 -outline-offset-4 outline-sky-400")}>
           {!m.isOpen ? <Empty icon={Film} title="Choose a movie" text="Cut it, put your own videos and pictures into it, write over it, change its sound. Or start a new one."><Button size="sm" variant="secondary" className="mt-3" onClick={() => void newMovie()}><Plus />New movie</Button></Empty>
             : m.error ? <Empty icon={Film} title="This movie cannot be read" text={m.error} /> : <>
@@ -96,6 +98,7 @@ export function MoviesWindow({ path, create, close, guard }: { path?: string; cr
               </div>
               <Timeline /></>}
         </section>
+        {m.isOpen && !m.error && <Grip id="movie-details" of="after" min={220} max={38} />}
         {m.isOpen && !m.error && <aside className="w-[280px] shrink-0 overflow-y-auto border-l"><Details leave={leave} /></aside>}
       </div>
       <div className="flex h-8 shrink-0 items-center gap-x-4 overflow-hidden whitespace-nowrap border-t px-3 text-[11px] text-muted-foreground"><span>Space: play</span><span>S: cut</span><span>Del: remove</span><span>Arrows: one picture (Shift: one second)</span><span>Ctrl + wheel: zoom</span><span>Right click: more</span></div>

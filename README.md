@@ -22,6 +22,7 @@ Open the folder of your game, choose a galaxy, and it is there in 3D with the mo
 **Every kind of work**
 - [Editing a galaxy](#editing-a-galaxy): [objects](#objects), [paths](#paths), [gravity and areas](#gravity-and-areas), [stars](#stars-and-layers), [cameras](#cameras), [Launch Stars](#launch-stars-and-sling-stars), [collision](#collision), [Check](#check-finds-mistakes)
 - [Models and textures](#models-and-textures): [their collision](#the-collision-of-a-model), [your own 3D models](#your-own-3d-models)
+- [Screens and HUD](#screens-and-hud)
 - [Cutscenes, dialogue and movies](#cutscenes-dialogue-and-movies)
 - [Music and sounds](#music-and-sounds)
 - [Tables and files](#tables-and-files)
@@ -48,6 +49,7 @@ Open the folder of your game, choose a galaxy, and it is there in 3D with the mo
 | Collision: paint ice, lava, sand and all other surfaces, draw new ones | ✓ | ✓ |
 | Models: paint on them, change materials and animations | ✓ | ✓ |
 | Your own 3D models, also with bones and animations | ✓ | ✓ |
+| The HUD, menus and title cards, with their animations | ✓ | ✓ |
 | Cutscenes, and everything characters say | ✓ | ✓ |
 | Movies: cut those of the story, make your own | ✓ | |
 | Languages that the disc does not have | | ✓ |
@@ -133,6 +135,8 @@ A galaxy has its own window with four parts:
 
 Tools such as Models, Cutscenes or Audio take the whole page when they are opened from Home. Opened from a galaxy or from the world map, they are a large window over it: **Esc** goes back to the galaxy just as you left it.
 
+In every editor the parts can be made wider or narrower: drag the line between two of them, and double-click it to put it back. The sizes are kept for the next time.
+
 ![An object selected, with its values in the Inspector](docs/images/selected.png)
 
 | Keys | What they do |
@@ -180,9 +184,13 @@ Black holes turn and draw things in, and a line shows where they swallow Mario, 
 
 ### Stars and layers
 
-**Stars**, at the top of the list, opens a window with each star of the galaxy: its name, its comet, its time limit in hours, minutes and seconds (for Mario and, with one click, for Luigi too), which layers of objects it shows and who gives it: a boss when it is beaten, a crystal when it breaks, or nobody. Choose a star in the bar over the view to see the level as it is with that star. A star that the mission gives and nobody placed is found, and placed with one click.
+**Stars**, at the top of the list, opens a window with each star of the galaxy: its name, its comet, its time limit in hours, minutes and seconds (for Mario and, with one click, for Luigi too), what it shows and who gives it: a boss when it is beaten, a crystal when it breaks, one of your own scripts, or nobody. Choose a star in the bar over the view to see the level as it is with that star. A star that the mission gives and nobody placed is found, and placed with one click.
 
 ![The stars of a galaxy, with what the chosen one gives](docs/images/stars.png)
+
+Everything in a galaxy is either always there or in a **layer**, a group that each star shows or hides. **What this star shows** lists these groups by what is in them, with a picture, the layer and the other stars that have them: tick the ones this star should have. **New layer for this star** makes a place for things that only belong to this star.
+
+![What a star shows, group by group](docs/images/star-shows.png)
 
 Over the list there are also the **Sky** (every sky of the game, seen before you choose it), the **Lights** (seen as you change them), the **Switches** with what turns each one on and what waits for it, and the **Music**, the **Cutscenes** and the **Dialogue** of this galaxy.
 
@@ -278,7 +286,7 @@ In Galaxy 2 it also weighs the models of the galaxy. The game keeps a fixed part
 Every object and model has a collision editor, in a window as large as the one for textures. Open it from **Models › Collision**, or with a right click on an object of a galaxy.
 
 - **Paint** ice, lava, sand and the other surfaces on the model: one triangle, a round brush, a fill, a flat side or a whole material.
-- **Whole materials**: tick one or more and choose what they do and how steps sound on them, in one go.
+- **Whole materials**: tick one or more and choose the ground, the walls, the footsteps and how the camera treats them, in one go. The loudspeaker plays the footsteps. The **Collision** page of Models has the same fields, without opening the window.
 - **Footsteps** shows the sound of the steps in place of the surfaces. Colours, lists and brushes then work on the sound, and you hear each one as you choose it.
 - **Select** triangles and move, turn, scale, copy or delete them. **Add a shape** draws new ones on the model.
 - **Give a collision** to something Mario passes through: like the model, simpler, or a box. Or draw it yourself.
@@ -304,6 +312,18 @@ Every object and model has a collision editor, in a window as large as the one f
 **Replace › With my 3D model** in Models gives a new look to something of the game. Choose what the new model does in each animation the game starts: a fox in place of a bee can look around while it waits and run while it flies. A model saved from the editor and changed in Blender keeps all its animations.
 
 Textures and models belong to every object of the same kind. When you change one, the editor asks: all of them, or a copy only for this one. In Galaxy 1 such a copy can only be scenery, because the game knows what an object does by its name.
+
+## Screens and HUD
+
+**Screens and HUD** has everything the game draws over the picture: counters, health, menus, balloons, title cards. Each has its name and a small picture, and the screens of an open mod are there with those of the game.
+
+- **Move, resize and turn** the parts on the picture, as the game draws it, or write exact values.
+- **Pictures**: paint on them, replace them, or add one of your own. Colours, fonts and the place of texts too.
+- **Languages**: choose one to see the screens with its texts and its own parts. **Every language…** takes what you changed for one into the others.
+- **Animations** on a timeline: play them, drag their keys, or go to a frame and move a part to make a new key.
+- It edits the files themselves: `.brlyt`, `.brlan`, and the pictures in `.tpl` and `.bti`. What is not changed stays byte for byte as it was.
+
+![The counter of star bits, with the keys of its animation](docs/images/screens.png)
 
 ## Cutscenes, dialogue and movies
 
@@ -360,6 +380,16 @@ Drop a sound file on what it replaces. Tracks that the game plays note by note, 
 - **Object database** has the names, categories, descriptions and options that the editor shows. Write your own, and share them.
 - **Galaxy settings** has the picture, the names and the music of a galaxy. The picture has an editor of its own: take a photo of the galaxy in 3D, paint on it, or use an image from your PC.
 
+### Opening files from anywhere
+
+Files of the two games also open on their own, wherever they are: archives, models, tables, text, collision, textures, screens, animations, music and movies.
+
+- **Drag** files or a whole folder onto the window, or use **File › Open files…** (Ctrl+Shift+O). Folders show their files as in Explorer, and a folder with the files of a galaxy opens in the 3D view.
+- **Double click** in Windows works too, after **Settings › Associate game files**: it covers every kind of file the editor opens, adds it to **Open with**, and applies to your Windows user only. Windows may keep a program you chose before for some kind; then right-click such a file › **Open with** › **SMG Advanced Editor** › **Always** once. **Remove association** gives them all back.
+- **Ctrl+S** writes into the files you opened, where they are. The game is only read, for what is missing beside them.
+
+![A folder opened by itself, with an archive in it](docs/images/opened-files.png)
+
 ![A table of the game](docs/images/tables.png)
 
 ![The settings of a galaxy](docs/images/galaxy.png)
@@ -393,7 +423,7 @@ end
 `height` and `seconds` appear in the Inspector, so each platform you place can have its own. Press **F5** and the editor turns the script into code of the game. **No compiler is needed.**
 
 - **Code › Learn** has 30 guides, from the first line of Lua to an enemy that thinks, a race and a boss, with scripts that run beside the text. The [Wiki](https://github.com/WiiListZ/smg-advanced-editor/wiki/Lua-scripting) has them too, with a list of every function.
-- **Try it** runs a script in the editor, before you start the game.
+- **Try it** runs a script in the editor, before you start the game. Objects, sounds and the camera do what the script says: looking, moving and shaking.
 - Scripts can react to Mario, follow paths, use switches, give and take things, play sounds, start cutscenes, make other objects, be there in the whole game, and share functions.
 - They can call every function of the game by name, and change its code as Kamek does: whole functions, single calls, the middle of a function, numbers. They can have classes as in C++ and pieces in assembly. What a Syati module does in C++ has a way in Lua.
 - They open in VS Code or another code editor on your PC. **Import…** and **Export…** move them between projects as `.lua` or `.zip`.

@@ -2,6 +2,7 @@
 // collision types and the shortcuts. Also the About window.
 import * as React from "react";
 import { BrickWall, Code, GraduationCap, Keyboard, Package, Puzzle, Rocket } from "lucide-react";
+import { WIKI_URL, WikiButton } from "@/app/wiki";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ export function HelpDialog({ tab = "start", tutorial, close }: { tab?: string; t
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" onClick={() => setNow("tutorials")}><GraduationCap />Tutorials</Button>
             {ed.gameId !== "smg1" && <Button size="sm" variant="outline" onClick={() => { close(); openLessons(); }}><Code />Learn scripting</Button>}
+            <WikiButton />
             <Button size="sm" variant="ghost" onClick={openDiscord}><DiscordIcon />Ask on Discord</Button>
           </div>
         </TabsContent>
@@ -89,7 +91,7 @@ export function AboutDialog(_: any) {
     <DialogHeader><div className="flex items-center gap-3"><img src="icon.png" className="size-10 select-none" alt="" draggable={false} /><div><DialogTitle>SMG Advanced Editor {ed.info.version || APP_VERSION}</DialogTitle><DialogDescription className="mt-1">Level and mod editor for Super Mario Galaxy 1 and 2.</DialogDescription></div></div></DialogHeader>
     <UpdateControls />
     <div className="flex flex-col gap-1.5 text-[13px]"><b>Thanks to the work of the community</b><ul className="m-0 list-disc pl-5 text-muted-foreground">{SOURCES.map(([n, u, t]) => <li key={n}>{link(n, u)}: {t}</li>)}</ul></div>
-    <p className="m-0 text-[13px]">Help, questions and news: {link("the editor's Discord server", DISCORD_URL)}. Source code: {link("GitHub", REPO_URL)}</p>
+    <p className="m-0 text-[13px]">Help, questions and news: {link("the editor's Discord server", DISCORD_URL)}. Guide: {link("the Wiki", WIKI_URL)}. Source code: {link("GitHub", REPO_URL)}</p>
     <p className="m-0 text-[13px] text-muted-foreground">Built with Bun, React, shadcn/ui, Three.js and WebView2. Not affiliated with Nintendo.</p>
   </>;
 }

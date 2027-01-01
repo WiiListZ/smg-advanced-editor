@@ -15,6 +15,8 @@ import * as gle from "./gle.ts";
 import { findIdes, openInIde } from "./ide.ts";
 import { projectFiles, toRecycleBin, unpackMod, writeZip, type Packed } from "./mod-files.ts";
 import { EditorWindows } from "./editor-windows.ts";
+import { FileTypes } from "./file-assoc.ts";
+import { findDropped, OpenedPaths } from "./opened-paths.ts";
 import { askRecorder } from "./recorder-client.ts";
 import { ReleaseUpdater } from "./updater.ts";
 import packageJson from "../package.json" with { type: "json" };
@@ -56,6 +58,7 @@ async function copyTargets(from: string, to: string) {
 
 // ---- What may be written -----------------------------------------------------------------------
 const writable = new Set<string>(), games = new Set<string>(), unpacked = new Set<string>(); let intoGames = true;
+const openedPaths = new OpenedPaths(); let fileTypes = new FileTypes(null);
 const key = (p: string) => resolve(p).toLowerCase();
 const inside = (path: string, roots: Set<string>) => { const p = key(path); for (const r of roots) if (p === r || p.startsWith(r.endsWith(sep) ? r : r + sep)) return true; return false; };
 /** Is it a place for a file of a disc, inside the folder "files" of a game, or its program? */
@@ -64,7 +67,7 @@ const onDisc = (path: string) => [...games].some((g) => key(path).startsWith(joi
 function checkWrite(path: string, file = false) {
   if (!path) throw new Error("No file name");
   if (inside(path, games)) { if (file && intoGames && onDisc(path)) return; throw new Error(intoGames ? "This is not a file of the game's disc: the editor leaves it as it is" : "This file belongs to the game. The settings say to keep your changes apart from it"); }
-  if (!inside(path, writable)) throw new Error(`The editor may not write here: ${path}`);
+  if (!inside(path, writable) && !(file && openedPaths.mayWrite(path))) throw new Error(`The editor may not write here: ${path}`);
 }
 /** May an archive be written here? Beside the last ones, or where the person said; never inside what goes into it. */
 async function checkArchive(to: string, from: string[]) {
@@ -147,7 +150,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   const route = url.pathname.slice(5), path = url.searchParams.get("path") || "";
   const post = () => { if (req.method !== "POST") throw new Error("POST required"); };
   switch (route) {
-    case "info": return json({ version: packageJson.version, settingsDir, modsFolder: join(process.env.USERPROFILE || process.env.HOME || ".", "Documents", "Galaxy mods"), dolphin: findDolphin((await readSettings()).dolphin) });
+    case "info": return json({ version: packageJson.version, settingsDir, modsFolder: join(process.env.USERPROFILE || process.env.HOME || ".", "Documents", "Galaxy mods"), dolphin: findDolphin((await readSettings()).dolphin), open: openedPaths.waiting.splice(0) });
     case "settings": {
       if (req.method === "GET") return json(await readSettings());
       const patch = await req.json();
@@ -185,7 +188,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
     case "exists": return json({ exists: existsSync(path) });
     case "delete": {
-      post(); checkWrite(path, true); if (writable.has(key(path))) throw new Error("This folder cannot be removed from here"); const ofGame = inside(path, games); if (ofGame && (await stat(path).catch(() => null))?.isDirectory()) throw new Error("A folder of the game is never removed");
+      post(); checkWrite(path, true); if (writable.has(key(path))) throw new Error("This folder cannot be removed from here"); const ofGame = inside(path, games); if (ofGame && (await stat(path).catch(() => null))?.isDirectory()) throw new Error("A folder of the game is never removed"); if (!inside(path, writable) && !ofGame && !(await stat(path).catch(() => null))?.isFile()) throw new Error("Only a file can be removed here");
       if (!inXmlBackups(path)) await backups.keep([path], opOf(req));
       await rm(path, { recursive: !ofGame, force: true }); if (ofGame) await withoutEmpty(path); else if (/[\\/]scripts[\\/][^\\/]+[\\/][^\\/]+$/i.test(path)) await rmdir(dirname(path)).catch(() => {}); // the folder of a pack goes with its last file
       return json({ ok: true });
@@ -215,6 +218,10 @@ async function api(req: Request, url: URL): Promise<Response> {
     case "open-dialog": { const { filters, title, many } = await req.json() as { filters: FileFilter[]; title?: string; many?: boolean }, p = await openDialog(filters, title, many); return json(many ? { paths: p ? p.split("\n").map((x) => x.trim()).filter(Boolean) : [] } : { path: p }); }
     case "save-dialog": { const { filters, name, title } = await req.json() as any; const p = await saveDialog(filters, name, title); if (p) writable.add(key(p)); return json({ path: p }); }
     case "folder-dialog": { const { title, initial, write } = await req.json() as any; const p = await folderDialog(title, initial); if (p && write) writable.add(key(p)); return json({ path: p }); }
+    // ---- Files opened by themselves, wherever they are
+    case "open-paths": { post(); return json(await openedPaths.open(((await req.json()).paths as unknown[]).map(String).slice(0, 500))); }
+    case "find-dropped": { post(); return json({ paths: await findDropped((await req.json()).list) }); }
+    case "file-types": { if (req.method === "POST") { const { on, all } = await req.json(); return json(await fileTypes.set(!!on, !!all)); } return json(await fileTypes.status()); }
     case "reveal": { post(); revealInExplorer((await req.json()).path); return json({ ok: true }); }
     case "open-url": { post(); return json({ ok: openInBrowser((await req.json()).url) }); }
     // ---- Pictures the interface drew of galaxies and objects, kept between runs
@@ -369,6 +376,6 @@ self.onmessage = async (e: MessageEvent) => {
   // The first window was closed: the others still need the server.
   if (m?.type === "owner-closed") { await editorWindows.whenIdle(); discord.dispose(); self.postMessage({ type: "windows-closed" }); return; }
   if (m?.type !== "start") return;
-  try { editorWindows = new EditorWindows(m.windowCommand || null); if (m.settingsDir) settingsDir = m.settingsDir; backups = new Backups(settingsDir); for (const w of m.writable || []) writable.add(key(w)); await mkdir(settingsDir, { recursive: true }); await allowKnownFolders(); updater = new ReleaseUpdater(packageJson.version, m.updateExecutable || null, settingsDir); void updater.cleanup(); start(m.token); discord.setEnabled((await readSettings()).discordActivity !== false); }
+  try { editorWindows = new EditorWindows(m.windowCommand || null); if (m.settingsDir) settingsDir = m.settingsDir; backups = new Backups(settingsDir); for (const w of m.writable || []) writable.add(key(w)); await mkdir(settingsDir, { recursive: true }); await allowKnownFolders(); updater = new ReleaseUpdater(packageJson.version, m.updateExecutable || null, settingsDir); void updater.cleanup(); openedPaths.waiting = m.open || []; fileTypes = new FileTypes(process.platform === "win32" ? m.updateExecutable || null : null); void fileTypes.renew().catch(() => {}); start(m.token); discord.setEnabled((await readSettings()).discordActivity !== false); }
   catch (err) { self.postMessage({ type: "error", message: String((err as Error)?.message || err) }); }
 };

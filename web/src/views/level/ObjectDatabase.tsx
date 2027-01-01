@@ -8,6 +8,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/ui/select-box";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { InfoTip, SectionTitle } from "@/app/common";
 import { dialogs } from "@/app/dialogs-store";
 import { ed, useEditor, type ObjectDoc } from "@/app/editor";
@@ -87,6 +88,7 @@ export function ObjectDatabase({ name, kind, close }: { name?: string; kind?: st
     <DialogHeader><DialogTitle>Object database</DialogTitle><DialogDescription>Names, categories, descriptions and options of the objects, as the editor shows them. They change nothing in the game.</DialogDescription></DialogHeader>
     <div className="flex min-h-0 flex-1 gap-4">
       <div className="flex min-w-0 flex-1 rounded-md border"><ObjectGrid edited columns={4} chosen={o?.name} onPick={(x) => setPicked([x.kind, x.name])} /></div>
+      <Grip id="object-database" of="after" gap={4} min={300} />
       {o ? <OneObject key={`${o.kind}${o.name}`} o={o as Known} /> : <div className="flex w-[400px] shrink-0 flex-col items-center justify-center gap-2 rounded-md border p-6 text-center text-xs text-muted-foreground"><PencilLine className="size-6 opacity-60" />Click an object to change its name, its category and what is written about it.</div>}
     </div>
     <DialogFooter className="items-center"><Button size="sm" variant="ghost" disabled={busy} title="The descriptions of over 2,000 objects, written by the community" onClick={async () => { setBusy(true); await ed.syncObjects(); setBusy(false); }}><Download />{ed.databaseReady ? "Update the community's" : "Download the community's"}</Button><Button size="sm" variant="ghost" onClick={() => void load()}><FileUp />Import…</Button><Button size="sm" variant="ghost" className="mr-auto" disabled={!n} onClick={() => void save()}><FileDown />Export mine…</Button><Button onClick={() => close()}>Close</Button></DialogFooter>

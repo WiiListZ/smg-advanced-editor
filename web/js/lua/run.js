@@ -16,6 +16,8 @@ class Body {
   get front() { const { x, y, z } = this.rotation, [sx, cx, sy, cy, sz, cz] = [x, y, z].flatMap((a) => [Math.sin(a * RAD), Math.cos(a * RAD)]); return V(cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy); }
 }
 
+/** How strong each shake of the camera is in the game, and the frames it lasts. */
+const POWERS = { VeryWeak: 0.08, Weak: 0.2, NormalWeak: 0.5, Normal: 1, NormalStrong: 3, Strong: 6, VeryStrong: 9 }, SHAKE = 25;
 export class Trial extends Body {
   /** script: the result of compile() · place: { position, rotation, scale } · args: { name: value } · modules: { name: program } for
    *  require · path: { length, at(distance), loop, points } · kept: what an earlier try kept · onPlay(name) → frames of an animation */
@@ -24,7 +26,7 @@ export class Trial extends Body {
   }
   reset() {
     this.fresh(this.script.info.options); this.thing.fields = new Table(); this.ground = this.start.position.y;
-    Object.assign(this, { frame: 0, time: 0, started: false, returned: false, switchA: false, switchB: false, wasA: false, wasB: false, touching: false, hits: new Set(), log: [], error: "", once: new Set(), tasks: [], mail: [], met: new Set(), others: [], switches: new Set(), onLand: false, pathEnd: false, talking: false, inLevel: true, wasLevel: false, loading: true, camera: { on: false, from: V(0, 400, 1200), at: V(), fovy: 45 }, cutscene: false, demo: 0 });
+    Object.assign(this, { frame: 0, time: 0, started: false, returned: false, switchA: false, switchB: false, wasA: false, wasB: false, touching: false, hits: new Set(), log: [], error: "", once: new Set(), tasks: [], mail: [], met: new Set(), others: [], switches: new Set(), onLand: false, pathEnd: false, talking: false, inLevel: true, wasLevel: false, loading: true, camera: { on: false, from: V(0, 400, 1200), at: V(), fovy: 45, turn: 0, turned: 0, turning: 0 }, shakes: new Map(), cutscene: false, demo: 0 });
     this.player = { position: add(this.start.position, V(0, 0, 400)), velocity: V(), life: 3, power: "", visible: true, control: true, onGround: true, spinning: false, pounding: false, swimming: false, dead: false }; this.counts = { coins: 0, purpleCoins: 0, starBits: 0, lives: 4, stars: 10, mission: 1 }; this.buttons = new Set(); this.pressed = new Set(); this.stick = [0, 0];
     this.classes = null; this.vm = new Vm({ trial: this, native: (key) => this.native(key), modules: this.modules, print: (s) => this.say(s), spawn: (t) => this.tasks.push(t) }); if (this.keeps) this.vm.kept = this.keeps; this.env = null; if (!this.script.program) return;
     const p = this.script.program; this.vm.link(p); this.env = new Env(p, this.mod ? undefined : this.thing, this.args); this.go(new Func(p.protos[0], this.env, []), [], "main"); this.loading = false;
@@ -33,6 +35,21 @@ export class Trial extends Body {
   say(text) { this.log.push({ time: this.time, text }); if (this.log.length > 300) this.log.shift(); this.onLog?.(text); }
   /** Said a single time: something done on every frame would fill the log. */
   sayOnce(text) { if (!this.once.has(text)) { this.once.add(text); this.say(text); } }
+
+  // ---- The camera
+  /** The camera is taken or given back: what is seen gets there in that many seconds. */
+  turnCamera(on, seconds) { const c = this.camera; if (c.on !== on) Object.assign(c, { on, turn: c.turn + 1, turned: this.frame, turning: Math.max(0, Math.round((seconds || 0) * 60)) }); }
+  /** How far it has got there, from 0 to 1. */
+  get cameraWay() { const c = this.camera; return c.turning ? Math.min(1, (this.frame - c.turned) / c.turning) : 1; }
+  /** Where the picture of the player is, which a script asks for with camera.position. */
+  lookFrom(from, at) { if (!this.camera.on) { this.camera.from = V(from.x, from.y, from.z); this.camera.at = V(at.x, at.y, at.z); } }
+  /** A shake that is still going on does not start again; different ones add up. */
+  shake(power) { const s = this.shakes.get(power); if (!s || this.frame - s.at >= SHAKE) this.shakes.set(power, { at: this.frame, size: POWERS[power] }); }
+  /** How far up the picture is moved now: 1 is half of its height. */
+  get shakeNow() {
+    let y = 0; for (const s of this.shakes.values()) { const n = this.frame - s.at; if (s.every) { y -= s.size * Math.sin(Math.PI * 2 * (n % s.every) / s.every); continue; } const left = SHAKE - n; if (left > 0) y += s.size * Math.sin(Math.PI * 4 * left / SHAKE) * Math.sin(Math.PI / 2 * left / SHAKE); }
+    return y * 30 / 456;
+  }
 
   // ---- What is going on
   has(event) { return this.script.program?.events[event] !== undefined; }
@@ -93,7 +110,7 @@ export class Trial extends Body {
   native(key) {
     const now = (vm) => vm.host.trial; if (Object.hasOwn(KNOWN, key)) { const f = KNOWN[key]; return (vm, a) => f(now(vm), a, vm); }
     if (key.startsWith("kamek.") || key.startsWith("cpp.")) return key in CODE ? (vm, a) => CODE[key](now(vm), a, vm) : (vm) => { now(vm).sayOnce(`${key} works only in the real game`); return /read|address|code/.test(key) ? 0 : undefined; };
-    if (key.startsWith("MR.")) return (vm, a) => { const e = vm.entry(key), t = now(vm); t.sayOnce(t.shown(e.title, a)); return e.x.r ? e.x.r.split(",").map(usual) : undefined; };
+    if (key.startsWith("MR.")) return (vm, a) => { const e = vm.entry(key), t = now(vm), shake = key.match(/^MR\.shakeCamera(\w+)/)?.[1]; if (shake in POWERS) t.shake(shake); else if (shake === "Infinity") { const [size, speed] = a.filter((v) => typeof v === "number"); t.shakes.set("on", { at: t.frame, size: size ?? 1, every: 15 / (speed || 1) }); } else if (key.startsWith("MR.stopShakingCamera")) t.shakes.delete("on"); t.sayOnce(t.shown(e.title, a)); return e.x.r ? e.x.r.split(",").map(usual) : undefined; };
     const [lib, name] = key.replace(/=$/, "").split("."), x = LIBS[lib]?.[name]; if (!x || x.fn || lib === "math") return undefined;
     if (x.t) return lib === "player" ? (vm, a) => { const p = now(vm).player; if (key.endsWith("=")) p[name] = a[0]; else { const v = p[name]; return v === undefined ? usual(x.t) : isPlace(v) ? copy(v) : v; } } : () => usual(x.t);
     const often = /^(self\.loopSound|sound\.loop|music\.volume|cutscene\.isPart)$/.test(key), wait = x.wait;
@@ -132,7 +149,7 @@ const KNOWN = {
   "objects.tell": (t, [name, value]) => { t.say(t.shown("objects.tell", [name, value])); post(t, t, name, value); },
   "world.ground": (t, [p, depth]) => (p.y >= t.ground && p.y - t.ground <= depth ? V(p.x, t.ground, p.z) : undefined), "world.ray": (t, [a, b]) => { const k = (t.ground - a.y) / (b.y - a.y); return a.y >= t.ground && b.y < t.ground ? V(a.x + (b.x - a.x) * k, t.ground, a.z + (b.z - a.z) * k) : undefined; }, "world.gravity": () => DOWN,
   // What is seen and heard
-  "camera.position": (t) => t.camera.from, "camera.front": (t) => unit(add(t.camera.at, t.camera.from, -1)), "camera.look": (t, [from, at, s]) => { Object.assign(t.camera, { on: true, from, at }); t.say(t.shown("camera.look", [from, at, s])); }, "camera.move": (t, [from, at, s, how], vm) => { const c = t.camera, a = c.from, b = c.at; t.say(t.shown("camera.move", [from, at, s])); if (!c.on) { Object.assign(c, { on: true, from, at }); return vm.sleep(s); } vm.glide(s, how !== "steady", (p) => { c.from = add(a, add(from, a, -1), p); c.at = add(b, add(at, b, -1), p); }); }, "camera.back": (t) => { if (t.camera.on) t.say("The camera goes back to the player"); t.camera.on = false; }, "camera.zoom": (t, [n]) => { t.camera.fovy = n; },
+  "camera.position": (t) => t.camera.from, "camera.front": (t) => unit(add(t.camera.at, t.camera.from, -1)), "camera.shake": (t, [how]) => { t.shake({ weak: "Weak", strong: "Strong" }[how] || "Normal"); t.say(t.shown("camera.shake", [how])); }, "camera.look": (t, [from, at, s]) => { t.turnCamera(true, s); Object.assign(t.camera, { from, at }); t.say(t.shown("camera.look", [from, at, s])); }, "camera.move": (t, [from, at, s, how], vm) => { const c = t.camera, a = c.from, b = c.at; t.say(t.shown("camera.move", [from, at, s])); if (!c.on) { t.turnCamera(true, s); Object.assign(c, { from, at }); return vm.sleep(s); } vm.glide(s, how !== "steady", (p) => { c.from = add(a, add(from, a, -1), p); c.at = add(b, add(at, b, -1), p); }); }, "camera.back": (t, [s]) => { if (t.camera.on) t.say("The camera goes back to the player"); t.turnCamera(false, s); }, "camera.zoom": (t, [n]) => { t.camera.fovy = n; },
   "cutscene.active": (t) => t.cutscene, "cutscene.start": (t, [how]) => { if (t.cutscene) return false; t.cutscene = true; t.say(t.shown("cutscene.start", [how])); return true; }, "cutscene.stop": (t) => { if (t.cutscene) t.say("The cutscene ends"); t.cutscene = false; }, "screen.message": (t, [s]) => t.say(`On the screen: "${s}"`),
   "remote.held": (t, [b]) => t.buttons.has(b), "remote.pressed": (t, [b]) => t.pressed.has(b), "remote.stickX": (t) => t.stick[0], "remote.stickY": (t) => t.stick[1], "remote.shaken": (t) => P(t).spinning, "remote.motion": () => DOWN, "music.playing": () => true,
 };

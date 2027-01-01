@@ -106,8 +106,18 @@ export class ModelView extends EventTarget {
     this.#visible(); if (this.showBones) this.#drawBones();
     this.controls.update(dt); this.render();
   }
+  /** The whole picture a little higher or lower, as when the camera shakes: 1 is half of its height. */
+  setShake(y) { this.camera.projectionMatrix.elements[9] = -y; }
+  /** Another camera seen in a small picture of its own, in the corner; null takes it away. hide: what is not in it. */
+  setInset(camera, hide = []) { this.inset = camera ? { camera, hide } : null; }
+  #drawInset() {
+    const R = this.renderer, { camera, hide } = this.inset, W = this.container.clientWidth, H = this.container.clientHeight, w = Math.round(Math.min(W * 0.46, H * 0.46 * 16 / 9)), h = Math.round(w * 9 / 16), x = W - w - 8, y = H - h - 8, was = hide.map((o) => o.visible);
+    hide.forEach((o) => { o.visible = false; }); R.setScissorTest(true); R.setScissor(x - 1, y - 1, w + 2, h + 2); R.setClearColor(0x8b919c); R.clear(); R.setClearColor(0x16181c);
+    R.setViewport(x, y, w, h); R.setScissor(x, y, w, h); R.render(this.scene, camera); R.setClearColor(0x1d1f23); R.setScissorTest(false); R.setViewport(0, 0, W, H); hide.forEach((o, i) => { o.visible = was[i]; });
+  }
   /** after: draws something more over the picture, such as a collision. */
-  render() { const R = this.renderer; R.render(this.scene, this.camera); if (!this.after && !this.coat.children.length) return; R.autoClear = false; if (this.coat.children.length) { R.clearDepth(); R.render(this.coat, this.camera); } this.after?.(R, this.camera); R.autoClear = true; }
+  render() { this.#drawAll(); if (this.inset) this.#drawInset(); }
+  #drawAll() { const R = this.renderer; R.render(this.scene, this.camera); if (!this.after && !this.coat.children.length) return; R.autoClear = false; if (this.coat.children.length) { R.clearDepth(); R.render(this.coat, this.camera); } this.after?.(R, this.camera); R.autoClear = true; }
   /** Which part of the model is under the pointer. */
   pick(clientX, clientY) {
     const r = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((clientX - r.left) / r.width * 2 - 1, 1 - (clientY - r.top) / r.height * 2), this.camera);

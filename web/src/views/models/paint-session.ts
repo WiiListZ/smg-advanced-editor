@@ -60,8 +60,8 @@ export class PaintSession extends EventTarget {
   point(h: PaintSession["hover"]) { this.hover = h; this.dispatchEvent(new Event("hover")); }
 }
 
-const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement).closest?.("input:not([type=color]),textarea,select,[role=menu],[role=listbox]");
-const onTop = (kind: string) => dialogs.stack.filter((d) => !d.closing).at(-1)?.kind === kind;
+export const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement).closest?.("input:not([type=color]),textarea,select,[role=menu],[role=listbox]");
+export const onTop = (kind: string) => dialogs.stack.filter((d) => !d.closing).at(-1)?.kind === kind;
 /** Undo, redo, save and the size of the brush, while the window of this kind is in front. */
 export function usePaintKeys(kind: string) {
   React.useEffect(() => {

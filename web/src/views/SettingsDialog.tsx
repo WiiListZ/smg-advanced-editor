@@ -11,6 +11,7 @@ import { dialogs } from "@/app/dialogs-store";
 import { SectionTitle } from "@/app/common";
 import { NumberField } from "@/app/number-field";
 import { DiscordStatus } from "@/app/discord-activity";
+import { FileTypes } from "@/app/file-types";
 import { APP_VERSION, UpdateControls } from "@/app/updates";
 import { api } from "../../js/api.js";
 import { DEFAULTS, SETTINGS_HELP } from "../../js/data/help.js";
@@ -29,6 +30,7 @@ export function SettingsDialog({ close }: { close: (v?: any) => void }) {
     lineWidth: () => number("lineWidth", 1, 8, 0.5), fov: () => number("fov", 20, 100, 5), flySpeed: () => number("flySpeed", 0.1, 10, 0.1), lookSpeed: () => number("lookSpeed", 0.1, 4, 0.1),
     language: () => (ed.languages.length ? <LanguageBox className="w-full" aria-label="Language of the game text" value={ed.language || ""} onChange={(l) => void ed.setLanguage(l)} /> : <span className="text-xs text-muted-foreground">Open a game first</span>),
     keepApart: () => <Switch aria-label={SETTINGS_HELP.keepApart[1]} data-setting="keepApart" checked={!ed.direct} disabled={ed.solo} onCheckedChange={(on) => void ed.setKeepApart(on)} />,
+    fileTypes: () => <FileTypes />,
     keepBackups: () => <span className="flex items-center gap-2.5"><Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => void dialogs.open("backups")}><History /> Backups…</Button>{toggle("keepBackups")}</span>,
     backupsKept: () => number("backupsKept", 1, 1000, 5),
     backupsMaxMb: () => number("backupsMaxMb", 100, 100000, 256),

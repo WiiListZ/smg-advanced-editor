@@ -49,7 +49,7 @@ async function open(o: { stage?: string; project?: string; game?: string; go?: s
 /** Opens a galaxy in its own window. place: what to show there, as for go(). */
 export async function openGalaxy(name: string, place = "") {
   if (!ed.game) return; ed.recent = name; if (ed.stage?.name === name && (ed.solo || ed.workspace === "level" || ed.under.includes("level"))) { ed.setWorkspace("level"); if (place) await go(place); return; }
-  if (ed.settings.newWindows === false) { await ed.openStage(name); if (place) await go(place); return; }
+  if (ed.settings.newWindows === false || ed.onlyHere) { await ed.openStage(name); if (place) await go(place); return; }
   if (ed.game.dirty) { const a = await dialogs.choose({ title: "Save first?", description: "The galaxy opens in a window of its own, and that window reads what is saved. What you changed here is not saved yet.", confirmLabel: "Save and open", otherLabel: "Open without saving", cancelLabel: "Cancel" }); if (!a || (a === "confirm" && !(await ed.save()))) return; }
   await ed.during(`Opening ${ed.galaxyTitle(name)}`, async (step) => { step("In a window of its own"); await open({ stage: name, project: ed.mod?.path, game: ed.game.id, go: place }); });
 }

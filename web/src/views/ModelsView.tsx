@@ -60,9 +60,9 @@ function List({ now, onPick }: { now: string | null; onPick: (n: string) => void
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-col gap-2 p-2 pb-1"><div className="relative"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a model" className="h-8 pl-8 text-xs" aria-label="Find a model" /></div>
-        <SelectBox value={group} onChange={(e) => setGroup(e.target.value)} className="h-7 w-full" aria-label="Category"><option value="">Everything</option>{here.size > 0 && <option value="here">In the open galaxy</option>}<option value="changed">Changed by this mod</option>{groupsNow().filter(([id]) => id && all.some((o) => o.group === id || id === "mine" && o.mine)).map(([id, l]) => <option key={id} value={id}>{l}</option>)}</SelectBox></div>
+        <SelectBox value={group} onChange={(e) => setGroup(e.target.value)} className="h-7 w-full" aria-label="Category"><option value="">Everything</option>{here.size > 0 && <option value="here">In the open galaxy</option>}{!ed.filesOnly && <option value="changed">Changed by this mod</option>}{groupsNow().filter(([id]) => id && all.some((o) => o.group === id || id === "mine" && o.mine)).map(([id, l]) => <option key={id} value={id}>{l}</option>)}</SelectBox></div>
       <VirtualRows items={found} rowHeight={46} resetKey={`${q}|${group}`} show={found.findIndex((o) => o.name === now)} row={(o) => <button key={o.name} type="button" data-model={o.name} onClick={() => onPick(o.name)} className={cn("flex h-[46px] w-full cursor-pointer items-center gap-2 rounded px-1.5 text-left hover:bg-accent", now === o.name && "bg-accent")}><Picture name={o.name} /><span className="min-w-0 flex-1"><span className="block truncate text-xs">{o.title}{o.changed && <span className="ml-1.5 text-[10px] text-sky-300">changed</span>}</span><span className="block truncate font-mono text-[10.5px] text-muted-foreground">{o.name}</span></span></button>} />
-      <div className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{found.length} models</div>
+      <div className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{found.length} {found.length === 1 ? "model" : "models"}</div>
     </div>
   );
 }

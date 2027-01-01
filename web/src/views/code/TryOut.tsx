@@ -2,7 +2,7 @@
 // the script, with buttons for everything that can happen to it.
 import * as React from "react";
 import * as THREE from "three";
-import { Pause, Play, RotateCcw, Target } from "lucide-react";
+import { Pause, Play, RotateCcw, Target, Video } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ed } from "@/app/editor";
 import { Hint, InfoTip } from "@/app/common";
@@ -30,10 +30,23 @@ function showOthers(view: any, s: any, others: any[]) {
     for (const g of list) { g.visible = !b.removed && b.visible; g.position.set(b.position.x, b.position.y, b.position.z); g.rotation.set(b.rotation.x * DEG, b.rotation.y * DEG, b.rotation.z * DEG, "ZYX"); g.scale.set(b.scale.x || 1e-6, b.scale.y || 1e-6, b.scale.z || 1e-6); }
   }
 }
-/** While the script has the camera the picture is its own; afterwards it is as it was. */
-function showCamera(view: any, s: any, c: any) {
-  if (!c.on) { if (s.eye) { view.camera.position.copy(s.eye.from); view.controls.target.copy(s.eye.at); view.camera.fov = s.eye.fov; view.camera.updateProjectionMatrix(); view.controls.enabled = true; s.eye = null; } return; }
-  s.eye ||= { from: view.camera.position.clone(), at: view.controls.target.clone(), fov: view.camera.fov }; view.controls.enabled = false; view.camera.position.set(c.from.x, c.from.y, c.from.z); view.controls.target.set(c.at.x, c.at.y, c.at.z); if (view.camera.fov !== c.fovy) { view.camera.fov = c.fovy; view.camera.updateProjectionMatrix(); }
+type Shot = { from: THREE.Vector3; at: THREE.Vector3; fov: number };
+const shotOf = (view: any): Shot => ({ from: view.camera.position.clone(), at: view.controls.target.clone(), fov: view.camera.fov }), putShot = (view: any, k: Shot) => { view.camera.position.copy(k.from); view.controls.target.copy(k.at); if (view.camera.fov !== k.fov) { view.camera.fov = k.fov; view.camera.updateProjectionMatrix(); } };
+/** While the script has the camera the picture is its own, and it gets there as in the game; afterwards it is as it was.
+ *  outside: the picture stays with the person, and what the camera of the script sees is in the corner. Returns whether the script has it. */
+function showCamera(view: any, s: any, t: any, outside: boolean) {
+  const c = t.camera, mine: Shot = s.eye || shotOf(view); if (s.trial !== t) { s.trial = t; s.turn = c.turn; s.was = null; } t.lookFrom(mine.from, mine.at);
+  if (s.turn !== c.turn) { s.turn = c.turn; s.was = s.shown || mine; } const way = t.cameraWay, has = c.on || (!!s.was && way < 1); let now = mine;
+  if (has) { const to: Shot = c.on ? { from: new THREE.Vector3(c.from.x, c.from.y, c.from.z), at: new THREE.Vector3(c.at.x, c.at.y, c.at.z), fov: c.fovy } : mine, k = way * way * (3 - 2 * way), from = s.was || to; now = { from: from.from.clone().lerp(to.from, k), at: from.at.clone().lerp(to.at, k), fov: from.fov + (to.fov - from.fov) * k }; }
+  s.shown = has ? now : null; const through = has && !outside;
+  if (through) { s.eye ||= mine; view.controls.enabled = false; putShot(view, now); } else if (s.eye) { putShot(view, s.eye); view.controls.enabled = true; s.eye = null; }
+  if (has && outside) {
+    if (!s.other) { s.other = new THREE.PerspectiveCamera(45, 16 / 9, 1, 1e6); s.other.matrixAutoUpdate = true; s.lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd23f })); s.lines.frustumCulled = false; view.scene.add(s.lines); }
+    const o = s.other; o.position.copy(now.from); o.up.set(0, 1, 0); o.lookAt(now.at); o.fov = now.fov; o.updateProjectionMatrix(); o.projectionMatrix.elements[9] = -t.shakeNow; o.updateMatrixWorld();
+    const far = Math.max(100, now.from.distanceTo(now.at) * 0.3), h = far * Math.tan(now.fov * DEG / 2), w = h * 16 / 9, p = (x: number, y: number) => o.localToWorld(new THREE.Vector3(x, y, -far)), q = [p(-w, h), p(w, h), p(w, -h), p(-w, -h)], top = p(0, h * 1.35), e = now.from;
+    s.lines.geometry.setFromPoints([...q.flatMap((a, i) => [e, a, a, q[(i + 1) % 4]]), q[0], top, top, q[1]]); s.lines.visible = true; view.setInset(o, [s.lines, s.ring].filter(Boolean));
+  } else { if (s.lines) s.lines.visible = false; view.setInset(null); }
+  view.setShake(has && outside ? 0 : t.shakeNow); return has;
 }
 /** A square to follow when the script wants a path. */
 const SIDE = 1000, ROUND = { length: SIDE * 4, loop: true, at: (d: number) => { const k = ((d % (SIDE * 4)) + SIDE * 4) % (SIDE * 4), s = Math.floor(k / SIDE), t = k - s * SIDE; return [{ x: t, y: 0, z: 0 }, { x: SIDE, y: 0, z: t }, { x: SIDE - t, y: 0, z: SIDE }, { x: 0, y: 0, z: SIDE - t }][s]; } };
@@ -42,8 +55,8 @@ const fmt = (v: number) => (Math.abs(v) < 0.05 ? "0" : Math.abs(v) >= 100 ? v.to
 
 /** result: the last version of the script that works. wrong: the one being written does not. */
 export function TryOut({ result, wrong, text, className }: { result: any; wrong: boolean; text: string; className?: string }) {
-  const { box, view } = useModelView(), [playing, setPlaying] = React.useState(true), [args, setArgs] = React.useState<Record<string, any>>({}), [distance, setDistance] = React.useState(400), [area, setArea] = React.useState(false), [, tick] = React.useState(0), trial = React.useRef<any>(null), stage = React.useRef<any>({}), log = React.useRef<HTMLDivElement>(null);
-  const live = React.useRef({ playing, distance, area }); live.current = { playing, distance, area };
+  const { box, view } = useModelView(), [playing, setPlaying] = React.useState(true), [args, setArgs] = React.useState<Record<string, any>>({}), [distance, setDistance] = React.useState(400), [area, setArea] = React.useState(false), [outside, setOutside] = React.useState(false), [, tick] = React.useState(0), trial = React.useRef<any>(null), stage = React.useRef<any>({}), log = React.useRef<HTMLDivElement>(null);
+  const live = React.useRef({ playing, distance, area, outside }); live.current = { playing, distance, area, outside };
   const script = result?.program ? result : null, ofMod = !!script?.info.mod, module = !!script?.info.module, model = result?.info?.options?.model || null, uses = (re: RegExp) => re.test(text), events: string[] = script?.info.events || [], path = uses(/followPath|hasPath/);
   const start = React.useCallback(() => {
     const v = view, s = stage.current; if (!script) return;
@@ -71,7 +84,7 @@ export function TryOut({ result, wrong, text, className }: { result: any; wrong:
       if (t) {
         const g = view.body; g.position.set(t.position.x, t.position.y, t.position.z); g.rotation.set(t.rotation.x * DEG, t.rotation.y * DEG, t.rotation.z * DEG, "ZYX"); g.scale.set(t.scale.x || 1e-6, t.scale.y || 1e-6, t.scale.z || 1e-6); g.visible = t.visible && !t.removed;
         const v0 = view.assets[0]?.bounds, p = t.player.position, d = new THREE.Vector3(t.position.x - p.x, 0, t.position.z - p.z); const top = now < (stage.current.onTop || 0) || t.touching ? Math.max(0, (v0?.max.y || 0) * t.scale.y) : 0; if (top) view.beside.position.set(t.position.x, t.position.y + top + Math.max(0, p.y), t.position.z); else view.beside.position.set(p.x, p.y, p.z); if (d.lengthSq() > 1) view.beside.rotation.y = Math.atan2(d.x, d.z); view.beside.visible = t.player.visible;
-        showOthers(view, stage.current, t.others); showCamera(view, stage.current, t.camera);
+        showOthers(view, stage.current, t.others); showCamera(view, stage.current, t, l.outside);
         const o = script?.info.options || {}, ring = stage.current.ring; if (ring) { ring.visible = live.current.area && !t.removed; ring.scale.setScalar(t.reach ?? o.touch ?? 100); ring.position.set(0, o.touchHeight || 0, 0).applyEuler(new THREE.Euler(t.rotation.x * DEG, t.rotation.y * DEG, t.rotation.z * DEG, "ZYX")).add(g.position); ring.material.color.set(t.touching ? 0x7ee787 : 0x79c0ff); }
       }
       if (now - shown > 120) { shown = now; tick((n) => n + 1); }
@@ -91,7 +104,7 @@ export function TryOut({ result, wrong, text, className }: { result: any; wrong:
       <div className="relative min-h-[180px] flex-1 bg-[#1d1f23]"><div ref={box} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
         {wrong && <div className="absolute inset-x-0 top-0 bg-black/60 px-3 py-1.5 text-[11px] text-white/80">{script ? "The script has mistakes: this is how it was before." : "The script has mistakes to correct first."}</div>}
         <div className="absolute inset-x-1.5 bottom-1.5 flex items-center gap-1">
-          <StageButton label={playing ? "Stop" : "Go on"} onClick={() => setPlaying(!playing)}>{playing ? <Pause /> : <Play />}</StageButton><StageButton label="Start again" text="As if the galaxy had just opened." onClick={() => { start(); setPlaying(true); }}><RotateCcw /></StageButton>{(hits.length > 0 || touches) && <StageButton label="Touch area" text="Where a touch, a spin or a jump counts: touch and touchHeight in the script." on={area} onClick={() => setArea(!area)}><Target /></StageButton>}
+          <StageButton label={playing ? "Stop" : "Go on"} onClick={() => setPlaying(!playing)}>{playing ? <Pause /> : <Play />}</StageButton><StageButton label="Start again" text="As if the galaxy had just opened." onClick={() => { start(); setPlaying(true); }}><RotateCcw /></StageButton>{(hits.length > 0 || touches) && <StageButton label="Touch area" text="Where a touch, a spin or a jump counts: touch and touchHeight in the script." on={area} onClick={() => setArea(!area)}><Target /></StageButton>}{uses(/camera\.(look|move)\b/) && <StageButton label="Camera from outside" text="The view stays yours, with the camera of the script drawn in yellow and what it sees in the corner." on={outside} onClick={() => setOutside(!outside)}><Video /></StageButton>}
           <span className="ml-1 rounded bg-black/45 px-1.5 py-0.5 text-[11px] tabular-nums text-white/75">{t ? `${t.time.toFixed(1)} s` : ""}{!ed.library ? " · set the folder of Galaxy 2 to see the models" : ""}{t?.removed ? " · removed" : ""}{t?.animation ? ` · ${t.animation}` : ""}</span>
         </div>
       </div>
@@ -112,7 +125,7 @@ export function TryOut({ result, wrong, text, className }: { result: any; wrong:
         {keeps && <div className="flex items-start gap-2 text-[11px]"><span className="text-muted-foreground">Kept</span><span className="min-w-0 flex-1 break-words font-mono" data-kept>{kept.length ? kept.map(([k, v]) => `${k} = ${t.vm.text(v)}`).join(", ") : "nothing yet"}</span>{kept.length > 0 && <Btn onClick={() => { stage.current.kept = null; start(); }}>Forget</Btn>}</div>}
         {t && !ofMod && !module && <dl className="m-0 grid grid-cols-[70px_1fr] gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground"><dt>Place</dt><dd className="m-0 tabular-nums text-foreground">{place(t.position)}</dd><dt>Angles</dt><dd className="m-0 tabular-nums text-foreground">{place(t.rotation)}</dd></dl>}
         <div>
-          <div className="mb-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">What it does<InfoTip title="What it does" text="Things that cannot be seen here, such as sounds, coins or a shake of the camera, are written down as they happen. The ground is flat and the player stands still." /></div>
+          <div className="mb-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">What it does<InfoTip title="What it does" text="Things that cannot be seen here, such as sounds and coins, are written down as they happen. The ground is flat and the player stands still." /></div>
           <div ref={log} data-log className="h-[92px] overflow-y-auto rounded border bg-black/20 p-1.5 font-mono text-[11px] leading-relaxed">{t?.log.length ? t.log.map((l: any, i: number) => <div key={i}><span className="mr-2 text-muted-foreground">{l.time.toFixed(1)}</span>{l.text}</div>) : <span className="text-muted-foreground">Nothing yet.</span>}</div>
         </div>
       </div>

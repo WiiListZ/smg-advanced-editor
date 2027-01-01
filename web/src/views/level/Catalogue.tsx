@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/ui/select-box";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { ed, useEditor } from "@/app/editor";
 import { dialogs } from "@/app/dialogs-store";
 import { Hint } from "@/app/common";
@@ -55,6 +56,7 @@ export function ObjectGrid({ kinds = null, onPick, columns, draggable, chosen, o
   const elsewhere = q && !list.length ? counts.get("") || 0 : 0, typed = q.trim(), own = byName && /^\w{3,}$/.test(typed) && !all.some((o) => o.name.toLowerCase() === typed.toLowerCase());
   return <div className="flex min-h-0 flex-1">
     <Categories value={group} onChange={setGroup} counts={counts} edited={edited} />
+    <Grip id="categories" min={130} max={45} />
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="relative shrink-0 border-b p-2"><Search className="absolute left-4.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input data-catalogue-search autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={group ? `Find in ${(groupLabel(group) || "these").toLowerCase()}` : "Find (e.g. goomba, planet, launch star)"} aria-label="Find an object" className="h-8 pl-7 text-xs" /></div>
       {list.length ? <VirtualRows items={rows} rowHeight={112} overscan={2} resetKey={`${q}|${group}`} className="min-h-0 flex-1 overflow-y-auto p-1.5" row={(r, i) => <div key={i} className="grid h-[112px] gap-1.5 pb-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>{r.map((o) => <Tile key={`${o.kind}${o.name}`} o={o} onPick={onPick} draggable={draggable} onDragged={onDragged} onDouble={onDouble} on={chosen === o.name} />)}</div>} />
@@ -97,6 +99,7 @@ export function ObjectChooser({ kinds = null, start, action, icon: Icon = Plus, 
   const byName = async (name: string) => { const o = await dialogs.open<Known>("addByName", { name, kind: kinds?.length === 1 ? kinds[0] : undefined }); if (o) onDone(o); };
   return <ByName.Provider value={byName}><div className="flex min-h-0 flex-1 gap-4">
     <div className="flex min-w-0 flex-1 rounded-md border"><ObjectGrid kinds={kinds} columns={details ? 4 : 7} draggable={draggable} chosen={chosen?.name} onPick={(o) => (details ? setChosen(o) : onDone(o))} onDouble={(o) => onDone(o)} onDragged={() => onDone()} /></div>
+    {details && <Grip id="object-about" of="after" gap={4} min={240} />}
     {details && <div className="flex w-[340px] shrink-0 flex-col">{chosen ? <AboutObject o={chosen}><Button data-add-chosen className="w-full shrink-0" onClick={() => onDone(chosen)}><Icon />{action}</Button></AboutObject> : <div className="flex h-[clamp(180px,34vh,300px)] flex-col items-center justify-center gap-2 rounded-md border p-4 text-center text-xs text-muted-foreground"><Rotate3d className="size-6 opacity-60" />Click an object to see it in 3D and read what it is.</div>}</div>}
   </div></ByName.Provider>;
 }

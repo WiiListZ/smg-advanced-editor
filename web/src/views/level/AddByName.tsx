@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { SelectBox } from "@/components/ui/select-box";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { ed, useEditor, KINDS } from "@/app/editor";
 import { VirtualRows } from "@/app/virtual-rows";
 import { ObjectStage } from "@/app/model-stage";
@@ -34,6 +35,7 @@ export function AddByName({ name: first = "", kind: firstKind, close }: { name?:
         {like.length ? <VirtualRows items={like} rowHeight={28} resetKey={low} className="min-h-0 flex-1 overflow-y-auto p-1" row={(o) => { const Icon = iconOf(o.kind, o.name); return <button key={`${o.kind}${o.name}`} type="button" data-known={o.name} onClick={() => { setText(o.name); setKind(o.kind); }} onDoubleClick={() => close({ kind: o.kind, name: o.name, values: o.values })} className={cn("flex h-7 w-full cursor-pointer items-center gap-2 rounded px-2 text-left text-xs hover:bg-accent", o.name === name && o.kind === kind && "bg-accent")}><Icon className="size-3.5 shrink-0" style={{ color: colorOf(o.kind, o) }} /><span className="min-w-0 truncate font-mono text-[11px]">{o.name}</span>{o.title !== o.name && <span className="min-w-0 flex-1 truncate text-right text-[11px] text-muted-foreground">{o.title}</span>}</button>; }} />
           : <div className="px-4 py-8 text-center text-xs text-muted-foreground">No known name is like this one. It can be added all the same.</div>}
       </div>
+      <Grip id="add-by-name" of="after" gap={4} min={240} />
       <div className="flex w-[300px] shrink-0 flex-col gap-3 text-xs">
         {valid && (["object", "mappart", "child"].includes(kind) ? state : kind !== "sound") ? <ObjectStage kind={kind} name={name} values={{ ...match?.values, ...(shapes ? { AreaShapeNo: shape } : {}) }} className="h-[200px] w-full shrink-0" fallback={<span className="text-muted-foreground">Nothing to show</span>} /> : null}
         <p data-name-state={state || ""} className="m-0 min-h-8 leading-relaxed text-muted-foreground">{says}</p>

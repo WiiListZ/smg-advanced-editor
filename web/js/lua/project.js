@@ -9,6 +9,7 @@ import CPP from "./cpp/LuaCpp.cpp" with { type: "text" };
 import KAMEK from "./cpp/LuaKamek.cpp" with { type: "text" };
 import { nativesFile, nativesOf, programFile } from "./cpp.js";
 import { placesFile } from "./kamek.js";
+import { giving } from "../core/star-scripts.js";
 const str = (s) => `"${s}"`;
 
 /** scripts: [{ name, text, program, uses, kamek, module, mod }], copies: [{ name, object, model }] → { "path in the module": text }
@@ -17,10 +18,9 @@ const str = (s) => `"${s}"`;
 export function moduleFiles({ title = "Scripts", author = "", scripts = [], copies = [], addresses = {} }) {
   const out = { "ModuleInfo.json": `${JSON.stringify({ Name: title, Author: author, Description: "Made by the editor from the scripts and the objects of a mod. It is written again on every build.", SupportedGames: ["SB4"] }, null, 2)}\n` };
   if (scripts.length) {
-    // A script can reach every object of the mod, so each one gets ready for what any of them asks.
-    const keys = nativesOf(scripts.map((s) => s.program)), uses = [...new Set(scripts.flatMap((s) => [...s.uses]))].sort();
+    const keys = nativesOf(scripts.map((s) => s.program));
     Object.assign(out, { "include/LuaVm.h": VM_H, "include/LuaCpp.h": CPP_H, "include/LuaObject.h": OBJECT_H, "source/LuaVm.cpp": VM, "source/LuaLib.cpp": LIB, "source/LuaObject.cpp": OBJECT, "source/LuaCpp.cpp": CPP, "source/LuaKamek.cpp": KAMEK, "source/LuaNatives.cpp": nativesFile(keys, scripts.filter((s) => s.module), { mods: scripts.filter((s) => s.mod).map((s) => s.name), leads: leadsOf(scripts), room: roomOf(scripts) }), "source/LuaPlaces.cpp": placesFile(scripts.map((s) => s.kamek), addresses) });
-    for (const s of scripts) out[`source/${s.name}.cpp`] = programFile(s.program, keys, s.text, uses, s.module ? "module" : s.mod ? "mod" : "object");
+    for (const s of scripts) out[`source/${s.name}.cpp`] = programFile(s.program, keys, s.text, usesOf(scripts, s), s.module ? "module" : s.mod ? "mod" : "object");
   }
   const placed = scripts.filter((s) => !s.module && !s.mod), made = [...new Set(scripts.flatMap((s) => s.kamek.objects))]; if (placed.length || copies.length || made.length) out["source/ModObjects.cpp"] = objects(placed, copies, made);
   return out;
@@ -30,6 +30,9 @@ export function moduleFiles({ title = "Scripts", author = "", scripts = [], copi
 export const leadsOf = (scripts) => { const l = scripts.filter((s) => s.program.natives.some((k) => /^(kamek|cpp)\./.test(k))), n = (s) => s.program.protos.length * (s.module ? 2 : 1); return l.length ? 32 + l.reduce((sum, s) => sum + n(s), 0) : 0; };
 /** Memory to keep for the scripts of the mod: the game leaves no more of it once it has started. What a script needs was measured in the game. */
 export const roomOf = (scripts) => (scripts.some((s) => s.mod) ? 0x60000 + (scripts.filter((s) => s.mod || s.module).reduce((n, s) => n + s.program.consts.length * 256 + s.program.protos.length * 384, 0) + 31 & ~31) : 0);
+
+/** What an object of a script gets ready for: all that any script of the mod asks, as each can reach every object. Not the star: it would be hidden wherever an object stands that never gives it. */
+export function usesOf(scripts, one) { const all = new Set(scripts.flatMap((s) => [...s.uses])); all.delete('star'); if (giving(scripts).has(one.name)) all.add('star'); return [...all].sort(); }
 
 function objects(scripts, copies, made) {
   const all = [...scripts.map((s) => s.name), ...copies.map((c) => c.name), ...made], l = [scripts.length || made.length ? `#include "LuaObject.h"` : `#include "syati.h"`, "", "// Makes the game know the objects of this mod, wherever it looks for an object by its name.", "extern kmSymbol getCreator__14NameObjFactoryFPCc;"];

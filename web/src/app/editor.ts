@@ -7,6 +7,8 @@ import { api, disk, withBackup } from "../../js/api.js";
 import { Game, detectGame, findObjectData, GAMES, REGIONS } from "../../js/core/game.js";
 import { DirectOverlay, FolderOverlay, PROGRAM, XmlOverlay } from "../../js/core/overlay.js"; import { patched } from "../../js/core/program.js"; import { knownChanges } from "./program-changes";
 import { findMods } from "../../js/core/find-mods.js";
+import { arrange, canOpen, FilesOverlay, gameOf, namesOf, OPENED } from "../../js/core/opened-files.js";
+import { hashName } from "../../js/formats/bcsv.js";
 import { changedFiles, dolPatches, iniPatches } from "../../js/core/import-mod.js";
 import type { FoundMod } from "@/views/WhichMod";
 import { openStage, listStages, KINDS, defaultRow, nextFree, layerLabel, rowId } from "../../js/core/stage.js";
@@ -35,18 +37,21 @@ import { dialogs } from "./dialogs-store";
 import { modelNameOf } from "../../js/data/object-models.js";
 import { STAR_OBJECT } from "../../js/core/star-look.js";
 import { opened } from "./opened";
+import { readSizes } from "./sizes";
 import { go, inMain, listen, openHome, ready, tell } from "./windows";
 import { collision } from "./collision";
 import { codeProblems } from "@/views/code/make-code";
 
-export type Workspace = "home" | "galaxies" | "level" | "models" | "cutscenes" | "text" | "audio" | "tables" | "files" | "syati" | "mod" | "worldmap" | "gle";
+export type Workspace = "home" | "galaxies" | "level" | "models" | "screens" | "cutscenes" | "text" | "audio" | "tables" | "files" | "syati" | "mod" | "worldmap" | "gle";
 export type GameId = "smg1" | "smg2";
 export interface GameFolder { id: GameId; root: string; region: string; code: string }
 /** own: what was changed without making a mod. The editor makes this one by itself. */
 export interface ModInfo { own?: boolean; name: string; author: string; description: string; game: GameId; region: string; id: string; version: string; created?: string; /** built: mark of the code in the file the game loads. */ syati?: { on: boolean; built?: string; loader?: boolean; modules?: string[] }; /** Galaxy Level Engine: its memory patches, for one region. */ gle?: { version: string; region: string; patches: string }; /** Copies that keep the behaviour of an object with code of its own: new name → object. */ unique?: Record<string, string>; patches?: string; /** What was written about the objects this mod adds (data/object-docs.js). */ objects?: Record<string, ObjectDoc> }
 export interface ObjectDoc { title?: string; notes?: string; group?: string; options?: Record<string, { name: string; text?: string; values?: [number, string][] }> }
 /** path: the mod's folder, or its Riivolution XML. */
-export interface Mod { path: string; info: ModInfo; xml?: boolean }
+export interface Mod { path: string; info: ModInfo; xml?: boolean; /** Not a mod: files opened by themselves, saved where they are (opened-files.js). */ files?: boolean }
+/** Something opened by itself. Without a path it was dropped here, and only its data is known. */
+export interface OpenedItem { path?: string; dir?: boolean; files?: { path: string; size: number; time: number }[]; more?: boolean; name?: string; data?: Uint8Array }
 /** The steps that were there when an editor was opened, and the last of them. */
 export interface WorkMark { steps: Set<any>; top: any }
 export interface Entry { key: string; kind: string; row: any; zone: any; layer: string; part: string; table: any; inst: any; zm: any; handle?: number; index?: number; path?: Entry; assets?: any[]; world: any; visible: boolean }
@@ -122,11 +127,11 @@ class Editor {
   // ---- Start --------------------------------------------------------------------------------
   async start() {
     try {
-      this.info = await api.info(); this.settings = await api.settings();
+      this.info = await api.info(); this.settings = await api.settings(); readSizes(this.settings);
       this.playing = this.settings.animations !== false; await this.readDatabase(); this.docs = await api.objectDocs().catch(() => ({})); this.#useDocs();
       // Folders chosen before are remembered, but only one game is in use: the last one.
       for (const id of (this.settings.game ? [this.settings.game] : [this.mods.find((m) => m.path === this.settings.lastMod)?.info.game, "smg2", "smg1"]) as GameId[]) if (!this.base) this.base = await this.#remembered(id);
-      listen(); await this.#goOn();
+      listen(); if (this.info.open?.length && !opened.stage) { this.ready = true; await this.openPaths(this.info.open, true); } if (!this.game) await this.#goOn();
     } catch (e) { this.fail("The editor could not start", e); }
     this.ready = true; this.notify();
   }
@@ -141,10 +146,10 @@ class Editor {
     const last = this.mods.find((m) => m.path === this.settings.lastMod && !m.info.own && (this.base ? this.settings.openLast === true && m.info.game === this.base.id : m.xml));
     if (last && await api.exists(last.xml ? last.path : `${last.path}/mod.json`)) await this.#openAny(last.path); if (!this.game && this.base) await this.browseGame(); if (place) setTimeout(() => void go(place), 0);
   }
-  #openAny(path: string) { return /\.xml$/i.test(path) ? this.openXml(path, true) : this.#openProject(path); }
+  #openAny(path: string) { if (path.startsWith("opened:")) return this.#openFiles(path); return /\.xml$/i.test(path) ? this.openXml(path, true) : this.#openProject(path); }
   async saveSettings(patch: any) { this.settings = { ...this.settings, ...patch }; this.notify(); await api.saveSettings(patch); tell({ type: "settings" }); }
   /** moved: the changes to the game went into its files, or out of them. */
-  async settingsElsewhere(moved = false) { this.settings = await api.settings(); this.applyViewSettings(); if (moved) await this.#sameFiles(); this.notify(); }
+  async settingsElsewhere(moved = false) { this.settings = await api.settings(); readSizes(this.settings); this.applyViewSettings(); if (moved) await this.#sameFiles(); this.notify(); }
   async readDatabase() { const db = this.settings.objectNames !== false ? await api.objectDb().catch(() => null) : null; setObjectDatabase(db); this.databaseReady = !!db; this.notify(); }
   /** What the person wrote about the objects of the games. Those of a mod's own objects are in the mod. */
   docs: Record<string, ObjectDoc> = {};
@@ -186,7 +191,7 @@ class Editor {
       // A few loose files are a mod, once the game itself is known.
       if (seen.some((g) => !g.patched && (g.whole || !this.base))) { await this.chooseGameFolder(null, folder, false, true); return; }
     }
-    await this.openMod(folder);
+    await this.openPaths([folder]);
   }
   /** Asks for the folder of the game and sees which one it is; the editor then opens it. only: the game a mod needs. alone: without the mod that is open. False: nothing chosen. */
   async chooseGameFolder(only: GameId | null = null, folder?: string | null, forMod = false, alone = false): Promise<boolean> {
@@ -221,6 +226,10 @@ class Editor {
   get gameId(): GameId | undefined { return this.game?.id || this.base?.id; }
   /** Is the game itself being changed: no mod is open, and nothing is kept apart. */
   get inGame() { return this.direct && !this.modName; }
+  /** Are only some files open, and neither a game nor a mod? */
+  get filesOnly() { return !!this.mod?.files; }
+  /** Something open came without its place on the disk: another window could not read it. */
+  get onlyHere() { return this.filesOnly && this.#items.some((x) => !x.path); }
   #overlay(mod: Mod) { return mod.info.own && this.direct && this.base ? new DirectOverlay(disk, mod.path, this.base.root) : new FolderOverlay(disk, mod.path); }
   /** The files changed in the game itself, also while a mod is open; null when nothing is. */
   async changedInGame(): Promise<any> { const g = this.base, own = this.direct && g ? await this.#hasOwn() : null; if (!own) return null; const o = new DirectOverlay(disk, own, g!.root); await o.refresh(); return o.files.size ? o : null; }
@@ -230,7 +239,7 @@ class Editor {
     const o = new DirectOverlay(disk, home, g.root); await o.refresh(); const kept = o.original(PROGRAM); return { now, original: (kept && await disk.read(kept).catch(() => null)) || now };
   }
   /** For what only works in a mod (code, Galaxy Level Engine) or is made to be shared: without one, a mod is made first. why: the reason, for the person. */
-  async needMod(why: string) { if (!this.inGame) return this.ensureMod(); if (!this.game) { toast("Open a game first"); return false; } if (inMain("home:newMod")) return false; await dialogs.open("newMod", { game: this.game.id, why }); return !!this.modName; }
+  async needMod(why: string) { if (this.filesOnly) { toast("Only the opened files are being edited", { description: "Close them from the File menu to work on the game or on a mod." }); return false; } if (!this.inGame) return this.ensureMod(); if (!this.game) { toast("Open a game first"); return false; } if (inMain("home:newMod")) return false; await dialogs.open("newMod", { game: this.game.id, why }); return !!this.modName; }
   /** bring: the changes made to the game until now go into the mod too. fresh: it starts from what is on the disk, and what is not saved yet stays out of it. */
   async createMod(values: { name: string; author: string; description: string; game: GameId; folder: string; bring?: boolean; fresh?: boolean }) {
     const g = this.base; if (g?.id !== values.game) throw new Error("Set the folder of the game first");
@@ -392,19 +401,63 @@ class Editor {
     await this.saveSettings({ mods: [mod, ...this.mods.filter((m) => m.path.replaceAll("\\", "/").toLowerCase() !== mod.path.toLowerCase())].slice(0, 200), lastMod: mod.path, hiddenMods: this.hiddenMods.filter((p) => p !== mod.path.toLowerCase()) });
     await this.#useGame(mod.info.game, overlay); this.workspace = "home";
   }
+  // ---- Files opened by themselves --------------------------------------------------------------
+  #items: OpenedItem[] = []; /** The game that was set before them. */ #baseBefore: GameFolder | null = null;
+  /** Opens files and folders from anywhere, each as what it is: a double click in Windows, a drop on the window and the File menu all
+   *  come here. What belongs to the game or to a mod opens there; the rest opens on its own, and is saved where it is. */
+  async openPaths(list: (string | OpenedItem)[], first = false) {
+    if (!list.length || inMain()) return; const slashes = (p: string) => p.replaceAll("\\", "/").replace(/\/+$/, ""), paths = list.filter((x) => typeof x === "string").map((p) => slashes(p as string)), only = list.length === 1 ? paths[0] : null;
+    if (only && /\.xml$/i.test(only)) return this.openXml(only); if (only && /\.(zip|7z)$/i.test(only)) { await this.importMod({ file: only }); return; } if (only && /\/mod\.json$/i.test(only)) return this.openMod(only.slice(0, -9));
+    const found = paths.length ? await this.during("Opening", () => api.openPaths(paths) as Promise<OpenedItem[]>, "This could not be opened") : []; if (!found) return;
+    if (only && found[0].dir) {
+      if (await api.exists(`${only}/mod.json`)) return this.openMod(only);
+      const what = await this.during("Looking at the folder", async () => ({ games: await detectGame(disk, only) as any[], mods: (await findMods(disk, only, { region: this.base?.region || null }) as any[]).filter((m) => m.kind === "project" || (m.kind === "xml" && m.files)) })); if (!what) return;
+      if (what.games.some((g) => g.whole && !g.patched)) { await this.chooseGameFolder(null, only, false, true); return; } if (what.mods.length || what.games.some((g) => g.whole)) return this.openMod(only);
+      if (/\/files$/i.test(only) && what.games.length) return this.openMod(only);
+    }
+    // A file of the game or of a mod is opened with everything around it.
+    if (paths.length === list.length && !found.some((x) => x.dir) && await this.#atHome(paths)) return;
+    const items = [...found, ...list.filter((x): x is OpenedItem => typeof x !== "string")], usable = items.filter((x) => (x.dir ? x.files!.some((f) => canOpen(f.path) || /(^|\/)jmp\//i.test(f.path)) : canOpen(x.path || x.name || "")));
+    if (!usable.length) { toast.error(items.length === 1 ? (items[0].dir ? "This folder has no files of the game" : "This kind of file cannot be opened") : "None of these can be opened", { description: "The editor opens archives (.arc), models, tables, text, collision, textures, animations, music and movies of Super Mario Galaxy 1 and 2." }); return; }
+    if (!first && !(await this.mayLeave())) return; const big = usable.find((x) => x.more); await this.#show(usable);
+    if (big) toast("This folder is very large", { description: "Only the first 20,000 files in it are shown.", duration: 9000 });
+  }
+  /** Opens files of the game, or of a mod in the list, where they belong. False: they are of neither. */
+  async #atHome(paths: string[]): Promise<boolean> {
+    const low = (s: string) => s.replaceAll("\\", "/").toLowerCase(), under = (root: string) => { const r = low(root) + "/files/"; return paths.every((p) => low(p).startsWith(r)) ? paths.map((p) => p.slice(r.length)) : null; };
+    const show = (list: string[]) => { this.#closeTools(); this.openFiles(list[0]); return true; };
+    if (this.game && this.mod && !this.filesOnly) { const at = [...(this.game.overlay.files.values() as Iterable<any>)], own = paths.map((p) => at.find((f) => low(f.abs) === low(p))?.path); if (own.every(Boolean)) return show(own as string[]); }
+    const mod = this.mods.find((m) => !m.xml && !m.info.own && under(m.path)); if (mod) { if (this.mod?.path !== mod.path) { await this.openMod(mod.path); if (this.mod?.path !== mod.path) return true; } return show(under(mod.path)!); }
+    for (const id of ["smg1", "smg2"] as GameId[]) { const g = this.base?.id === id ? this.base : await this.#remembered(id), here = g && under(g.root); if (!here) continue; if (!this.game || this.modName || this.game.id !== id) { if (this.modName && !(await this.mayLeave())) return true; if (this.modName) { this.#closeAll(); await this.saveSettings({ lastMod: null }); } await this.browseGame(id); if (!this.game || this.game.id !== id || this.modName) return true; } return show(here); }
+    return false;
+  }
+  #closeTools() { this.#under = []; this.#marks.clear(); }
+  /** The same files again: for a window of their own, and after they changed on the disk. */
+  async #openFiles(key: string) { const items = this.#items.length ? this.#items : await api.openPaths(key.slice(7).split("|")) as OpenedItem[]; await this.#show(items); }
+  async #show(items: OpenedItem[]) {
+    await this.during("Opening", async () => {
+      const all = items.flatMap((x) => (x.dir ? x.files!.map((f) => f.path) : [x.path || x.name!])), id = gameOf(all, this.base?.id || "smg2") as GameId, g = this.base?.id === id ? this.base : await this.#remembered(id);
+      const names = namesOf(g ? await disk.list(`${g.root}/files`, true).catch(() => []) : []), arranged = arrange(items, { id, names, lang: this.settings.language || null }), key = `opened:${items.map((x) => (x.path || x.name!).replaceAll("\\", "/")).join("|")}`;
+      const overlay = new FilesOverlay(disk, key, arranged as any, (async (name: string) => api.saveFile(name, [{ name: "Any file", extensions: ["*"] }], `Where should ${name} be saved?`)) as any); if (!this.filesOnly) this.#baseBefore = this.base; this.#closeAll(); this.#items = items; this.base = g;
+      this.mod = { path: key, files: true, info: { name: arranged.title, author: "", description: "", version: "", game: id, region: g?.region || "E", id: `Opened${hashName(key).toString(36)}` } }; await this.#useGame(id, overlay);
+      const one = items.length === 1 && !items[0].dir ? arranged.tree.find((t: any) => t.path === arranged.title) : null; this.filesTarget = one ? `${one.to}${one.inner ? `|${one.inner}` : ""}` : null; this.#closeTools(); this.workspace = "files";
+    }, "This could not be opened");
+  }
+  /** Asks which files to open. */
+  async pickFiles() { if (inMain()) return; const list = await api.openFiles([{ name: "Files of the game", extensions: [...OPENED, "xml", "zip", "7z"] }], "Open files"); if (list?.length) await this.openPaths(list); }
   /** The XML of the open mod was changed by the Riivolution window: its files are found again. */
   async xmlChanged() {
     const o = this.game?.overlay; if (!o || !this.mod?.xml) return; const read = await api.openXml(this.mod.path); o.setText(read.text); await this.game.refreshMod(); await api.openXml(this.mod.path, o.places); this.notify();
   }
   /** Leaves the open mod and goes back to the game with the person's own changes. */
-  async closeMod() { if (inMain() || !(await this.mayLeave())) return; this.#closeAll(); await this.saveSettings({ lastMod: null }); await this.browseGame(); this.setWorkspace("home"); }
+  async closeMod() { if (inMain() || !(await this.mayLeave())) return; if (this.filesOnly) { this.#closeAll(); this.#items = []; this.base = this.#baseBefore; await this.#goOn(); this.notify(); return; } this.#closeAll(); await this.saveSettings({ lastMod: null }); await this.browseGame(); this.setWorkspace("home"); }
   /** Takes a mod off the list. Its folder stays, and is not put back into the list by itself. */
   async forgetMod(path: string) { await this.saveSettings({ mods: this.mods.filter((m) => m.path !== path), hiddenMods: [...new Set([...this.hiddenMods, path.toLowerCase()])] }); }
   get hiddenMods(): string[] { return this.settings.hiddenMods || []; }
   async updateMod(patch: Partial<ModInfo>) {
     if (!this.mod) return;
     // Another window may have written about the same mod.
-    if (!this.mod.xml) { const now = await disk.read(`${this.mod.path}/mod.json`).then((d: any) => (d ? JSON.parse(new TextDecoder().decode(d)) : null)).catch(() => null); if (now) this.mod.info = now; }
+    if (this.mod.files) return; if (!this.mod.xml) { const now = await disk.read(`${this.mod.path}/mod.json`).then((d: any) => (d ? JSON.parse(new TextDecoder().decode(d)) : null)).catch(() => null); if (now) this.mod.info = now; }
     this.mod = { ...this.mod, info: { ...this.mod.info, ...patch } }; this.notify();
     if (!this.mod.xml) await disk.write(`${this.mod.path}/mod.json`, new TextEncoder().encode(JSON.stringify(this.mod.info, null, 2)));
     await this.saveSettings({ mods: this.mods.map((m) => (m.path === this.mod!.path ? this.mod : m)) });
@@ -416,16 +469,16 @@ class Editor {
     await this.during("Opening the game", async () => { this.closeStage(); this.mod = null; await this.#useGame(id); });
   }
   async #useGame(id: GameId, overlay: any = null) {
-    if (this.base?.id !== id) await this.#workOn(id); const g = this.base;
-    const spare = this.spareOf(id); this.game = new Game({ id, region: g?.region || this.mod?.info.region || "E", root: g?.root || null, overlay, spare: spare && await api.exists(spare) ? spare : null, disk, onChange: () => this.#changed() } as any);
+    const alone = this.filesOnly; if (this.base?.id !== id && !alone) await this.#workOn(id); const g = this.base;
+    const spare = this.spareOf(id); this.game = new Game({ id, region: g?.region || this.mod?.info.region || "E", root: (!alone && g?.root) || null, behind: (alone && g?.root) || null, overlay, spare: spare && await api.exists(spare) ? spare : null, disk, onChange: () => this.#changed() } as any);
     this.#useDocs(); await this.game.refreshMod(); this.game.scripts = await Scripts.open(this.game);
     await this.readGle(); this.customCode = !!g && await api.exists(`${g.root}/files/CustomCode`);
     this.library?.dispose(); this.library = new ModelLibrary(this.game); this.factory = new Map(); void this.#readFactory(this.game);
     this.stages = await listStages(this.game);
-    this.languages = await listLanguages(this.game); this.language = pickLanguage(this.languages, this.settings.language);
+    this.languages = await listLanguages(this.game); this.language = pickLanguage(alone && !this.languages.length ? await listLanguages({ id, list: (d: string) => this.game.listBehind(d) }) : this.languages, this.settings.language);
     this.japanese = await readJapaneseNames(this.game).catch(() => new Map());
     this.names = await loadNames(this.game, this.language!).catch(() => ({ galaxies: new Map(), stars: new Map() }));
-    this.tableTarget = null; this.textTarget = null; this.modelTarget = null; this.filesTarget = null; this.audioTarget = null; this.worlds = new Map(); this.minis = new Map(); void this.#readWorlds(this.game);
+    this.tableTarget = null; this.textTarget = null; this.modelTarget = null; this.filesTarget = null; this.screenTarget = null; this.audioTarget = null; this.worlds = new Map(); this.minis = new Map(); void this.#readWorlds(this.game);
   }
   /** Sees whether the mod has Galaxy Level Engine, and what it knows. Also after its files changed. */
   async readGle() {
@@ -468,7 +521,7 @@ class Editor {
     if (this.game === game) this.notify();
   }
   async #readFactory(game: any) {
-    const dol = game.root ? await disk.read(`${game.root}/sys/main.dol`).catch(() => null) : null; if (!dol || this.game !== game) return;
+    const dol = game.root || game.behind ? await disk.read(`${game.root || game.behind}/sys/main.dol`).catch(() => null) : null; if (!dol || this.game !== game) return;
     this.factory = new Map(factoryNames(dol).map((x: any) => [x.name, x.kind])); await this.library.lists(); if (this.game === game) this.notify();
   }
   /** What the open game knows of a name: it can make the object, only has a model called so, or nothing. */
@@ -673,7 +726,7 @@ class Editor {
     for (const l of this.languages) if ([...this.game.touched].some((d: any) => new RegExp(`^LocalizeData/${l}/MessageData/(Layout|System)Message\\.arc$`, "i").test(d.path))) await lettersForTitles(this.game, l).catch((e) => console.error("Letters of the titles", e));
     const done = await this.during<string[]>("Saving", (step) => withBackup(`Save ${this.stage ? this.galaxyTitle(this.stage.name) : this.modName || this.game.info.name}`, () => this.game.save((p: string, i: number, n: number) => step(p, i / n))));
     if (done) {
-      toast.success(`Saved ${done.length} ${done.length === 1 ? "file" : "files"}${this.modName ? ` into ${this.modName}` : ""}`, { id: "saved", ...(first ? { description: this.direct ? "They are in the game's own folder. The originals are kept, and “Your changes” can put them back." : "Your changes are kept in a folder apart: the files of the game stay as they are. F5 plays with them.", action: { label: "Show", onClick: () => this.setWorkspace("mod") }, duration: 9000 } : { description: undefined, action: undefined, duration: 4000 }) });
+      toast.success(this.filesOnly && done.length === 1 ? `Saved ${done[0]}` : `Saved ${done.length} ${done.length === 1 ? "file" : "files"}${this.modName && !this.filesOnly ? ` into ${this.modName}` : ""}`, { id: "saved", ...(first ? { description: this.direct ? "They are in the game's own folder. The originals are kept, and “Your changes” can put them back." : "Your changes are kept in a folder apart: the files of the game stay as they are. F5 plays with them.", action: { label: "Show", onClick: () => this.setWorkspace("mod") }, duration: 9000 } : { description: undefined, action: undefined, duration: 4000 }) });
       this.told(done); this.stages = await listStages(this.game); this.previewStamp = Date.now().toString(36); this.notify();
     }
     return !!done;
@@ -685,7 +738,7 @@ class Editor {
     this.docs = await api.objectDocs().catch(() => this.docs); this.#useDocs();
     const at = this.workspace, under = this.under, stage = this.stage?.name;
     if (this.mod) {
-      const exists = this.mod.xml ? await api.exists(this.mod.path) : await api.exists(`${this.mod.path}/mod.json`);
+      const exists = this.mod.files || this.mod.xml ? await api.exists(this.mod.path) : await api.exists(`${this.mod.path}/mod.json`);
       if (exists) await this.reopen();
       else { this.#closeAll(); await this.saveSettings({ lastMod: null }); if (this.base) await this.browseGame(); this.setWorkspace("home"); }
     } else if (this.game) {
@@ -876,6 +929,9 @@ class Editor {
   /** The arpeggio an object plays over the music. */
   openArpeggio(name: string) { this.openAudio(name); }
   /** Shows an archive (and a file in it) in the Files section. */
+  /** A screen of the game: its archive, and the layout or animation in it to begin with. */
+  screenTarget: { path: string; inner: string | null } | null = null;
+  openScreen(path: string, inner: string | null = null) { this.screenTarget = { path, inner }; this.setWorkspace("screens"); }
   openFiles(path: string) { this.filesTarget = path; this.setWorkspace("files"); }
   /** The texture editor, a window over whatever is open. from: the things of the galaxy it is opened from. */
   openTextures(name: string, from: Entry[] = [], texture = 0, path?: string) { void dialogs.open("textures", { name: modelNameOf(name) || name, from, texture, path }); }

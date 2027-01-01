@@ -67,6 +67,7 @@ export const SETTINGS_HELP = {
   newWindows: ['Windows', 'Open each galaxy in its own window', 'Several galaxies can be open side by side, with Home still there. Off: a galaxy takes the place of what is on the screen.'],
   askOnLeave: ['Windows', 'Ask to save when leaving an editor', 'When something was changed in an editor and is not saved, leaving it asks whether to save it or to take it back. Off: the changes stay as they are until you save or close the program.'],
   openLast: ['Windows', 'Go on with the last mod', 'The editor starts with the game itself. With this on it opens the mod you had open last instead, when there is one.'],
+  fileTypes: ['Windows', 'Open files of the game with this editor', 'Archives, models, tables, text, collision, screens, pictures, music and movies open here with a double click in Explorer, and this editor is in their “Open with” menu. Only for your Windows user. Removing it gives them back to the programs that had them.'],
   discordActivity: ['Programs', 'Discord activity status', 'Shows on your Discord profile that you are using the editor: the galaxy, what you are doing and for how long. Folders and file names are never included. When it is off, Dolphin does not show the game there either when you press Play.'],
   dolphin: ['Programs', 'Dolphin', 'The emulator that Play opens. When empty, the editor looks for it by itself.'],
 };

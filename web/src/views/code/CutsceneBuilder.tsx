@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SelectBox } from "@/components/ui/select-box";
 import { Switch } from "@/components/ui/switch";
+import { Grip } from "@/app/grip";
 import { NumberField } from "@/app/number-field";
 import { ed } from "@/app/editor";
 import { dialogs } from "@/app/dialogs-store";
@@ -212,9 +213,9 @@ export function CutsceneBuilder({ close, editName, draft }: { close: (v?: any) =
         <DialogDescription>Assemble camera shots captured directly from the 3D view, fades, text, sounds and animations. Generates a clean Galaxy 2 Lua script you can also edit by hand anytime.</DialogDescription>
       </DialogHeader>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)] gap-4 overflow-hidden">
+      <div className="flex min-h-0 flex-1 gap-4 overflow-hidden">
         {/* Left: visual builder */}
-        <div className="flex min-h-0 flex-col gap-3.5 overflow-y-auto pr-1">
+        <div className="flex min-h-0 w-[57%] shrink-0 flex-col gap-3.5 overflow-y-auto pr-1">
           {/* Basic setup */}
           <div className="flex flex-col gap-2.5 rounded-md border bg-muted/15 p-3">
             <div className="grid grid-cols-2 gap-3">
@@ -511,8 +512,9 @@ export function CutsceneBuilder({ close, editName, draft }: { close: (v?: any) =
           )}
         </div>
 
+        <Grip id="cutscene-builder" gap={4} min={440} max={75} />
         {/* Right: live Lua preview */}
-        <div className="flex min-h-0 flex-col overflow-hidden rounded-md border bg-[#17181b]">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border bg-[#17181b]">
           <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 text-[11px]">
             <span className="truncate font-mono text-foreground/90">{name || "Cutscene"}.lua</span>
             <div className="flex items-center gap-2">

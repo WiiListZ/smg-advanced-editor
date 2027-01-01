@@ -1,10 +1,12 @@
 // SMG Advanced Editor - desktop entry point.
 // Starts the local server in a worker and opens the native window (WebView2).
-// Usage:  SMGAdvancedEditor.exe [--browser | --server-only]
+// Usage:  SMGAdvancedEditor.exe [--browser | --server-only] [files and folders to open]
 
 import type { Pointer } from "bun:ffi";
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 import { applyGpuBackend, relaunchWithNextBackend } from "./gpu-fallback.ts";
+import { pathsIn } from "./opened-paths.ts";
 
 const args = process.argv.slice(2);
 const browserMode = args.includes("--browser");
@@ -32,7 +34,7 @@ if (sharedUrl) {
       if (e.data?.type === "error") rej(new Error(e.data.message));
     };
     worker!.onerror = (e) => rej(new Error("Server worker failed: " + e.message));
-    worker!.postMessage({ type: "start", token, settingsDir: process.env.SMG_SETTINGS_DIR, updateExecutable: compiled ? process.execPath : null,
+    worker!.postMessage({ type: "start", token, settingsDir: process.env.SMG_SETTINGS_DIR, open: pathsIn(args, existsSync), updateExecutable: compiled ? process.execPath : null,
       windowCommand: !browserMode && !serverOnly ? (compiled ? [process.execPath] : [process.execPath, fileURLToPath(import.meta.url)]) : null });
   });
 

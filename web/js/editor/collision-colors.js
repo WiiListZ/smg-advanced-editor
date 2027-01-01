@@ -1,6 +1,6 @@
 // What a triangle of a collision is: it points to a row of the .pa table beside the .kcl. In the 3D
 // view and in the lists its type is the wall code when it has one, and the ground code otherwise.
-import { parsePA, FLOOR_CODES, SOUND_CODES, WALL_CODES } from '../formats/pa.js';
+import { parsePA, CAMERA_CODES, FLOOR_CODES, SOUND_CODES, WALL_CODES } from '../formats/pa.js';
 
 const spaced = (s) => s.replace(/([a-z])([A-Z])/g, '$1 $2');
 /** Every type: { key, part, value, title, color, text }. codesIn(SURFACES, game) are those of one game. */
@@ -15,10 +15,17 @@ let by = 'surface';
 /** What the colours and the lists are about: 'surface' (what it does) or 'steps' (how it sounds). */
 export const shownBy = () => by;
 export const setShownBy = (v) => { by = v; };
-/** What a type changes in the table. */
-export const codesOfType = (key) => { const s = surfaceInfo(key); return s.part === 'Floor_code' ? { Floor_code: s.value, Wall_code: 0 } : { [s.part]: s.value }; };
+/** What a type changes in the table. Codes given one by one are already that. */
+export const codesOfType = (key) => { if (typeof key === 'object') return key; const s = surfaceInfo(key); return s.part === 'Floor_code' ? { Floor_code: s.value, Wall_code: 0 } : { [s.part]: s.value }; };
 export const surfaceKey = (row) => (row?.Wall_code ? `W${row.Wall_code}` : `F${row?.Floor_code || 0}`);
 export const surfaceInfo = (key) => SURFACE.get(key) || { key, part: { W: 'Wall_code', S: 'Sound_code' }[key[0]] || 'Floor_code', value: Number(key.slice(1)), title: `Unknown ${key.slice(1)}`, color: '#7d8792', text: 'A code the game does not list.' };
+
+/** How a change of surface is called: a type, or some codes. */
+export function changeTitle(what) {
+  if (typeof what === 'string') return `${surfaceInfo(what).title}${what[0] === 'S' ? ' footsteps' : ''}`; const [part, value] = Object.entries(what)[0];
+  if (part === 'camera_id') return value === 0xff ? 'No camera number' : `Camera number ${value}`; if (part === 'Camera_through') return CAMERA_CODES[value]?.name || `Camera ${value}`; if (part === 'Wall_code' && !value) return 'Ordinary walls';
+  return changeTitle(`${{ Floor_code: 'F', Wall_code: 'W', Sound_code: 'S' }[part]}${value}`);
+}
 
 export function codesOf(asset) {
   if (asset.pa) return asset.pa;

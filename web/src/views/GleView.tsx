@@ -3,6 +3,7 @@ import * as React from "react";
 import { BookmarkCheck, Brain, ChevronDown, ChevronRight, DoorOpen, Download, ExternalLink, FileArchive, Flag, Globe2, House, ListChecks, ListOrdered, Map as MapIcon, Milestone, Music, Orbit, PackagePlus, Save, Settings2, Shapes, Star, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { Empty, useJob } from "@/app/common";
 import { useActivityNote } from "@/app/discord-activity";
 import { ed, useEditor } from "@/app/editor";
@@ -38,6 +39,7 @@ function Engine() {
       <nav aria-label="Your game" className="flex w-[196px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-3"><div className="truncate px-2 pb-1 text-[11px] font-medium text-muted-foreground" title={ed.modName || undefined}>{ed.modName || "Your game"}{ed.engine === 2 && " (version 2)"}</div>{MAIN.map(button)}
         <button type="button" aria-expanded={open} data-gle-more onClick={() => setMore(!open)} disabled={REST.some(([id]) => id === tab)} className="mt-1 flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none">{open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}<span className="flex-1">More</span>{!open && REST.some(([id]) => problems.some((p) => p.where === id)) && <span className="size-1.5 rounded-full bg-red-400" />}</button>{open && REST.map(button)}
         {galaxy && <><div className="truncate px-2 pb-1 pt-4 text-[11px] font-medium text-muted-foreground" title={ed.stage?.name}>{ed.stage ? ed.galaxyTitle(ed.stage.name) : "The open galaxy"}</div>{OWN.map(button)}</>}</nav>
+      <Grip id="gle" min={140} max={40} />
       {tab === "map" ? <div className="min-w-0 flex-1"><GameMapPage problems={problems} go={go} /></div> : <div className="min-w-0 flex-1 overflow-y-auto"><div key={`${tab}|${ed.stage?.name}`} className="mx-auto flex max-w-[1080px] flex-col gap-4 p-5">{PARTS[tab]?.()}</div></div>}
     </div>
   );

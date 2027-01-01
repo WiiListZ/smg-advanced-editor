@@ -10,6 +10,7 @@ import { Kbd as Key } from "@/components/ui/kbd";
 import { SelectBox } from "@/components/ui/select-box";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { Empty, Hint, sizeText, useJob } from "@/app/common";
 import { clock, ghosts, useGhosts, type Target, type Try } from "@/app/ghosts";
 import { ed, useEditor, type Entry } from "@/app/editor";
@@ -36,8 +37,8 @@ export function GhostsWindow({ id, close: leave }: { id?: string; close: (goesOn
   const add = (name: string, hint: string) => { close(); void ed.startPlacing("object", name, name === "GhostAttackGhost" ? {} : { Obj_arg0: 0 }, false, { hint }); };
   return <>
     <DialogHeader><DialogTitle>Ghosts of {ed.galaxyTitle(stage.name)}</DialogTitle><DialogDescription>Runs that the game plays by itself. You play them in Dolphin, and the editor records.</DialogDescription></DialogHeader>
-    <div className="grid min-h-0 flex-1 grid-cols-[270px_1fr] overflow-hidden rounded-md border" data-ghosts={list.length}>
-      <div className="flex min-h-0 flex-col border-r">
+    <div className="flex min-h-0 flex-1 overflow-hidden rounded-md border" data-ghosts={list.length}>
+      <div className="flex min-h-0 w-[270px] shrink-0 flex-col border-r">
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {list.map((x) => { const I = ICON[x.object], f = fileOf(x); return <button key={x.id} type="button" data-ghost={x.id} aria-pressed={x === t} onClick={() => choose(x.id)} className={cn("flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-accent/70", x === t && "bg-accent")}><I className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium">{x.title}</span><span className="block truncate text-[11px] text-muted-foreground">{placeOf(x)} · {f ? clock(f.frames) : "nothing recorded"}</span></span></button>; })}
           {unused.map((f) => <div key={f.path} className="flex items-center gap-1 rounded-md px-2 py-1.5" data-unused={f.path}><span className="min-w-0 flex-1"><span className="block truncate text-xs">{f.path.split("/").pop()}</span><span className="block truncate text-[11px] text-muted-foreground">{clock(f.frames)} · {f.kind === "jibberjay" ? "of a racing Jibberjay" : "nothing here uses it"}</span></span><Hint title="Export"><Button size="icon" variant="ghost" className="size-7" aria-label="Export" onClick={() => void g.export(f.path)}><Upload /></Button></Hint><Hint title="Delete"><Button size="icon" variant="ghost" className="size-7" aria-label="Delete" onClick={() => void g.drop(f.path)}><Trash2 /></Button></Hint></div>)}
@@ -47,6 +48,7 @@ export function GhostsWindow({ id, close: leave }: { id?: string; close: (goesOn
           <DropdownMenuItem onClick={() => add("GhostAttackGhost", "Click where Ghost Luigi should wait")}><Ghost />Ghost Luigi</DropdownMenuItem><DropdownMenuItem onClick={() => add("SuperDreamer", "Click where the Cosmic Spirit should float")}><HeartHandshake />Cosmic Spirit</DropdownMenuItem><DropdownMenuItem onClick={() => add("Dreamer", "Click where the Tip Network screen should stand")}><MonitorPlay />Tip Network</DropdownMenuItem>
         </DropdownMenuContent></DropdownMenu></div>
       </div>
+      <Grip id="ghosts" min={190} />
       {t ? <Details key={t.id} t={t} file={fileOf(t)} close={close} /> : <Empty icon={Ghost} title="No ghosts here" text="Ghost Luigi shows a way to run after, a Cosmic Spirit finishes a star for the player, and a Tip Network shows how a part is done." />}
     </div>
   </>;
@@ -57,7 +59,7 @@ const Careful = ({ children }: { children: React.ReactNode }) => <p className="m
 function Details({ t, file, close }: { t: Target; file: any; close: () => void }) {
   const g = useGhosts(), [star, setStar] = React.useState(t.stars.includes(ed.scenario) ? ed.scenario : t.star), tries = g.tries, tips = t.kind === "tips";
   const see = async (job: Promise<boolean | undefined>) => { if (await job) close(); };
-  return <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4" data-ghost-details={t.object}>
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-4" data-ghost-details={t.object}>
     <Title note={WHAT[t.object]}>{t.title}, {placeOf(t).replace(/^S/, "s")}</Title>
     {tips && !t.begins && <Careful>The zone {zoneTitle(t.zoneName)} has no start point {t.start}. Add one there, or give the {t.title} the number of another in its options.</Careful>}
     {!t.stars.length && <Careful>No star shows the layer of this {t.title}.</Careful>}

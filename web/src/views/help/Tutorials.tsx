@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { ed, useEditor, type Workspace } from "@/app/editor";
 import { dialogs } from "@/app/dialogs-store";
 import { showMovies } from "@/app/movie-place";
@@ -28,7 +29,7 @@ export function placeLabel(t: any) { const [label, place] = t.go; return !ed.gam
 /** The tutorial about what is on the screen now. */
 export function tutorialHere(): string | undefined {
   const LEVEL: Record<string, string> = { cameras: "cameras", check: "mistakes", outline: "objects" };
-  const VIEW: Record<string, string> = { galaxies: "first", models: "textures", cutscenes: "cutscenes", text: "dialogue", audio: "music", tables: "tables", files: "files", syati: "script", mod: "changes", worldmap: "worldmap", gle: "gle" };
+  const VIEW: Record<string, string> = { galaxies: "first", models: "textures", screens: "screens", cutscenes: "cutscenes", text: "dialogue", audio: "music", tables: "tables", files: "files", syati: "script", mod: "changes", worldmap: "worldmap", gle: "gle" };
   return ed.workspace === "level" ? LEVEL[ed.levelTab] : VIEW[ed.workspace];
 }
 
@@ -66,8 +67,8 @@ export function Tutorials({ initial, close }: { initial?: string; close: () => v
   React.useEffect(() => { page.current?.scrollTo(0, 0); list.current?.querySelector(`[data-pick="${id}"]`)?.scrollIntoView({ block: "nearest" }); }, [id]);
   let group = "";
   return (
-    <div className="grid h-full min-h-0 grid-cols-[250px_1fr] gap-5">
-      <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex h-full min-h-0 gap-5">
+      <div className="flex min-h-0 w-[250px] shrink-0 flex-col gap-2">
         <div className="relative shrink-0"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a tutorial" aria-label="Find a tutorial" className="h-8 pl-8 text-xs" /></div>
         <nav ref={list} aria-label="Tutorials" className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto pr-1">
           {!shown.length && <p className="m-0 px-2 py-3 text-xs text-muted-foreground">Nothing with these words.</p>}
@@ -77,7 +78,8 @@ export function Tutorials({ initial, close }: { initial?: string; close: () => v
           </React.Fragment>; })}
         </nav>
       </div>
-      <div ref={page} className="min-h-0 min-w-0 overflow-y-auto pr-3" data-tutorial={t.id}>
+      <Grip id="tutorials" gap={5} min={180} />
+      <div ref={page} className="min-h-0 min-w-0 flex-1 overflow-y-auto pr-3" data-tutorial={t.id}>
         <Page t={t} all={all} pick={setId} close={close} />
       </div>
     </div>

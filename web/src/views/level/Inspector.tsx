@@ -41,7 +41,7 @@ import { mustSpeak } from "../../../js/core/speakers.js";
 import { EngineItem, REPLACED, isEngineItem } from "../gle/inspect";
 import { BlackHole, HOLE_FIELDS, areHoles } from "./BlackHole";
 import { Flight } from "./Flight";
-import { Followers, PathBox, hasPathBox } from "./PathBox";
+import { Followers, OfPath, PathBox, hasPathBox } from "./PathBox";
 import { canFly } from "@/app/flight";
 import { isLauncher } from "../../../js/core/flight.js";
 import { isGhost } from "@/app/ghosts";
@@ -99,6 +99,7 @@ function Selected({ list }: { list: Entry[] }) {
       {same && !many && canTalk(e) && <MessageRow e={e} get={get} set={set} />}
       {same && hasPathBox(list) && <PathBox list={list} />}
       {same && !many && kind === "path" && <Followers e={e} />}
+      {same && kind === "point" && list.every((x) => x.path === e.path) && <OfPath e={e} />}
       <Place list={list} get={get} set={set} />
       {same && areHoles(list) && <BlackHole list={list} />}
       {same && !["point", "path"].includes(kind) && <LayerRow list={list} />}

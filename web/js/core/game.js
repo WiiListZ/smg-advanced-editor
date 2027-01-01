@@ -40,10 +40,10 @@ class Messages {
 }
 
 export class Archive {
-  constructor(game, path, arc) { this.game = game; this.path = path; this.arc = arc; this.tables = new Map(); this.texts = new Map(); this.dirty = false; this.revision = 0; }
+  constructor(game, path, arc) { this.game = game; this.path = path; this.arc = arc; this.tables = new Map(); this.texts = new Map(); this.dirty = false; this.revision = 0; /** Its files as they were when it was opened. */ this.opened = arc.files.map((f) => ({ ...f })); }
   snapshot() { return { files: this.arc.files.map((f) => ({ ...f })), folders: this.arc.folders.slice(), tables: new Map(this.tables), texts: new Map(this.texts) }; }
   restore(s) { this.arc.files = s.files.map((f) => ({ ...f })); this.arc.folders = s.folders.slice(); this.tables = new Map(s.tables); this.texts = new Map(s.texts); }
-  touch() { this.dirty = true; this.revision++; this.game.touched.add(this); }
+  touch() { this.dirty = true; this.revision++; this.game.touched.add(this); this.game.history?.noted(this); }
   get files() { return this.arc.files; }
   file(inner) { return arcFile(this.arc, inner); }
   #open(map, Kind, inner) {
@@ -79,19 +79,22 @@ export class LooseFile {
   get files() { return this.data ? [this] : []; }
   snapshot() { return this.data; }
   restore(s) { this.data = s; }
-  touch() { this.dirty = true; this.game.touched.add(this); this.game.keep(this); }
+  touch() { this.dirty = true; this.game.touched.add(this); this.game.history?.noted(this); this.game.keep(this); }
   // Music ends where its loop does; here all of it stays, so that the end can still be moved further on.
   build() { return this.data && /\.ast$/i.test(this.path) ? endAtLoop(this.data) : this.data; }
 }
 
 export class Game {
+  #alike = new Map();
   /** disk: { read(path) → Uint8Array|null, write(path, data), list(dir, deep) → [{path,size,dir,time}], remove(path) }.
    *  root: folder of the game, or null when only the mod's own files are there. overlay: where changes are saved.
-   *  spare: another ObjectData folder, for the objects that neither of them has. */
-  constructor({ id, region, root = null, overlay = null, spare = null, disk, onChange = null }) {
-    this.id = id; this.region = region; this.root = root; this.overlay = overlay; this.spare = spare; this.disk = disk; this.info = GAMES[id];
+   *  spare: another ObjectData folder, for the objects that neither of them has. behind: folder of a game whose files can be
+   *  read but are not listed, while only some files of one's own are open (opened-files.js). */
+  constructor({ id, region, root = null, overlay = null, spare = null, behind = null, disk, onChange = null }) {
+    this.id = id; this.region = region; this.root = root; this.overlay = overlay; this.spare = spare; this.behind = behind; this.disk = disk; this.info = GAMES[id];
     this.docs = new Map(); this.touched = new Set(); this.listing = new Map(); this.history = new History(onChange);
     this.modFiles = new Set(); this.scripts = null;
+    this.history.onSteps = () => this.settle();
     /** Galaxy Level Engine is in it: stars have colours and rules of their own. */
     this.engine = false;
   }
@@ -100,7 +103,7 @@ export class Game {
   /** Bytes of a game file, the mod's copy first. Paths are relative to the disc's `files` folder. */
   async read(path) {
     const own = this.overlay?.files.get(path.toLowerCase());
-    if (own) { const d = await this.disk.read(own.abs); if (d) return d; }
+    if (own) { const d = await (this.overlay.read ? this.overlay.read(own) : this.disk.read(own.abs)); if (d) return d; }
     return this.readOriginal(path);
   }
   /** Files of an archive as the game has it, or null. */
@@ -108,7 +111,7 @@ export class Game {
   /** A file as it was before anything was changed. With a mod open: as the game set in the editor has it. */
   async readOriginal(path) {
     const kept = this.overlay?.direct ? this.overlay.original(path) : undefined; if (kept) return this.disk.read(kept);
-    const d = this.root && kept !== null ? await this.disk.read(`${this.root}/files/${path}`) : null; if (d || !this.spare || !/^objectdata\//i.test(path)) return d;
+    const from = this.root || this.behind, d = from && kept !== null ? await this.disk.read(`${from}/files/${path}`) : null; if (d || !this.spare || !/^objectdata\//i.test(path)) return d;
     return this.disk.read(`${this.spare}/${path.slice(11)}`);
   }
   /** Archives of ObjectData that are not the mod's, in lower case: "objectdata/coin.arc". */
@@ -127,17 +130,19 @@ export class Game {
       for (const f of this.overlay?.files.values() || []) {
         if (!f.path.toLowerCase().startsWith(from)) continue; const parts = f.path.slice(from.length).split('/');
         for (let i = 1; i < parts.length && (deep || i === 1); i++) { const p = parts.slice(0, i).join('/'); if (!seen.has(p.toLowerCase())) seen.set(p.toLowerCase(), { path: p, dir: true, size: 0, time: 0, mod: false }); }
-        if (deep || parts.length === 1) { const p = parts.join('/'); seen.set(p.toLowerCase(), { path: p, dir: false, size: f.size, time: f.time, mod: true }); }
+        if (deep || parts.length === 1) { const p = parts.join('/'); seen.set(p.toLowerCase(), { path: p, dir: false, size: f.size, time: f.time, mod: !this.overlay.tree }); }
       }
       this.listing.set(key, [...seen.values()].sort((a, b) => a.path.localeCompare(b.path, 'en', { numeric: true })));
     }
     return this.listing.get(key);
   }
+  /** The files of a folder of the game behind what is open. */
+  async listBehind(dir) { const key = `behind|${dir}`; if (!this.behind) return []; if (!this.listing.has(key)) this.listing.set(key, await this.disk.list(`${this.behind}/files/${dir}`).catch(() => [])); return this.listing.get(key); }
   async exists(path) {
     const open = this.docs.get(path.toLowerCase()); if (open?.created) return open.files.length > 0; // made here, or undone
     if (this.modFiles.has(path.toLowerCase())) return true;
     const cut = path.lastIndexOf('/'), name = path.slice(cut + 1).toLowerCase();
-    return (await this.list(cut < 0 ? '' : path.slice(0, cut))).some((f) => f.path.toLowerCase() === name);
+    const dir = cut < 0 ? '' : path.slice(0, cut); return (await this.list(dir)).some((f) => f.path.toLowerCase() === name) || (await this.listBehind(dir)).some((f) => f.path.toLowerCase() === name);
   }
   /** An archive for editing: the same object is given every time, so all editors share the changes. */
   async archive(path) {
@@ -177,10 +182,20 @@ export class Game {
   newLoose(path) { const old = this.docs.get(path.toLowerCase()); if (old instanceof LooseFile) { old.created = true; return old; } const doc = new LooseFile(this, path, null); doc.created = true; this.docs.set(path.toLowerCase(), doc); return doc; }
   createArchive(path, arc) { const doc = new Archive(this, path, arc); this.docs.set(path.toLowerCase(), doc); return doc; }
   edit(label, targets, fn, merge) { return this.history.edit(label, targets, fn, merge); }
+  /** After an undo or a redo: files that are again as they were saved are not changed any more. */
+  settle() { for (const d of [...this.touched]) if ((d instanceof Archive || d instanceof LooseFile) && !d.outside && this.history.knows(d) && this.history.differs((t) => t === d || t.doc === d) === false) { d.dirty = false; this.touched.delete(d); } }
+  /** Is a file, as it is now, different from the one of the game? For archives what is inside counts, not how it is packed. */
+  async differs(path) {
+    const key = path.toLowerCase(), doc = this.docs.get(key), f = this.overlay?.files.get(key); if (!f && !doc?.dirty) return false; const sign = `${f?.size}|${f?.time}|${doc?.dirty ? doc.revision : ''}`, known = this.#alike.get(key); if (known?.sign === sign) return known.differs;
+    const was = await this.originalFiles(path).catch(() => null), now = !was ? null : doc instanceof Archive ? (doc.flush(), doc.files) : parseRARC(await this.read(path)).files, old = was && new Map(was.map((x) => [x.path.toLowerCase(), x.data])), differs = !was || was.length !== now.length || !now.every((x) => { const o = old.get(x.path.toLowerCase()); return o && o.length === x.data.length && x.data.every((b, i) => b === o[i]); });
+    this.#alike.set(key, { sign, differs }); return differs;
+  }
   /** Writes every changed file into the game or the mod. Returns their paths. */
-  async save(onProgress = null) {
+  async save(onProgress = null) { const done = []; try { return await this.#write(done, onProgress); } catch (e) { if (done.length) this.history.halfSaved(); throw e; } }
+  async #write(done, onProgress) {
     const mod = this.overlay; if (!mod) throw new Error('No mod is open');
-    const list = [...this.touched].sort((a, b) => !!b.gone - !!a.gone), done = []; // what goes first: a script that only changed the size of its letters has the same file
+    const list = [...this.touched].sort((a, b) => !!b.gone - !!a.gone); // what goes first: a script that only changed the size of its letters has the same file
+    mod.allows?.(list.filter((d) => !d.outside && !(d.created && !d.files.length)).map((d) => d.path)); // before anything is written
     for (const doc of list) {
       onProgress?.(doc.path, done.length, list.length);
       if (doc.outside) { if (doc.gone) await this.disk.remove(doc.outside); else await this.disk.write(doc.outside, doc.build()); doc.dirty = false; this.touched.delete(doc); done.push(doc.path); continue; }
@@ -189,6 +204,9 @@ export class Game {
         doc.dirty = false; this.touched.delete(doc); continue;
       }
       await new Promise((r) => setTimeout(r, 0));
+      if (mod.write) { await mod.write(doc.path, doc.build()); doc.dirty = false; this.touched.delete(doc); done.push(mod.nameOf(doc.path) || doc.path); continue; } // opened on its own
+      // Undone after it was saved: the game gets its own file back, and nothing is changed any more.
+      if (mod.direct && doc instanceof Archive && mod.original(doc.path) && !(await this.differs(doc.path))) { await mod.drop(doc.path); this.modFiles.delete(doc.path.toLowerCase()); doc.dirty = false; this.touched.delete(doc); done.push(doc.path); continue; }
       const data = doc.build(), abs = mod.target(doc.path); await mod.keep?.(doc.path); await this.disk.write(abs, data);
       mod.files.set(doc.path.toLowerCase(), { path: doc.path, abs, size: data.length, time: Date.now() });
       doc.dirty = false; this.touched.delete(doc); this.modFiles.add(doc.path.toLowerCase()); done.push(doc.path);

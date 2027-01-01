@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { ed, useEditor } from "@/app/editor";
 import { Hint } from "@/app/common";
 import { ObjectStage } from "@/app/model-stage";
@@ -39,6 +40,7 @@ export function SkyWindow({ close }: { close: (goesOn?: boolean) => void }) {
           <div className="relative shrink-0 border-b p-2"><Search className="absolute left-4.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a sky" aria-label="Find a sky" className="h-8 pl-7 text-xs" /></div>
           <div className="grid min-h-0 flex-1 auto-rows-[112px] grid-cols-4 gap-1.5 overflow-y-auto p-1.5">{list.map((o) => <button key={o.name} type="button" data-sky={o.name} title={o.name} aria-pressed={shown === o.name} onClick={() => setPicked(o.name)} onDoubleClick={() => use(o.name)} className={cn("flex min-w-0 cursor-pointer flex-col items-stretch gap-1 rounded-md border bg-card p-1 text-left hover:border-foreground/30", shown === o.name && "ring-2 ring-ring")}><ObjectPicture o={o} className="h-[68px] w-full" /><span className="flex items-start gap-1 px-0.5 text-[10.5px] leading-tight"><span className="line-clamp-2 min-w-0 flex-1">{o.title}</span>{now?.row.name === o.name && <Check className="size-3 shrink-0" aria-label="In use" />}</span></button>)}{!list.length && <p className="col-span-4 py-6 text-center text-xs text-muted-foreground">No sky with this name.</p>}</div>
         </div>
+        <Grip id="sky" of="after" gap={4} min={260} />
         <div className="flex w-[380px] shrink-0 flex-col gap-3 overflow-y-auto text-xs">
           {placed.length > 1 && <div className="flex flex-col gap-1" data-placed-skies><div className="font-semibold">Skies of this galaxy</div>{placed.map((s, i) => <button key={i} type="button" aria-pressed={s === now} onClick={() => { setAt(i); setPicked(null); }} className={cn("flex h-7 cursor-pointer items-center gap-2 rounded px-2 text-left hover:bg-accent/70", s === now && "bg-accent")}><Cloud className="size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{ed.objectTitle(s.row.name)}</span><span className="shrink-0 text-[11px] text-muted-foreground">{s.zone.name === ed.stage.name ? "" : `${zoneTitle(s.zone.name)}, `}{layerLabel(s.layer)}</span></button>)}</div>}
           {shown && <ObjectStage key={shown} kind="object" name={shown} className="h-[210px] w-full shrink-0" fallback={<Cloud className="size-6" />} />}

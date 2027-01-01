@@ -8,7 +8,7 @@ import { SelectBox } from "@/components/ui/select-box";
 import { cn } from "@/lib/utils";
 import { useJob } from "@/app/common";
 import { NumberField } from "@/app/number-field";
-import { StepsSelect } from "@/app/surface-fields";
+import { StepsSelect, surfaceOptions } from "@/app/surface-fields";
 import { ed, type Entry } from "@/app/editor";
 import { addSolid } from "@/app/solids";
 import { collision } from "@/app/collision";
@@ -69,7 +69,7 @@ export function ObjectCollision({ entry, name: model, from = [], inside, close }
         </div></div>
       {how !== "none" && n > 0 && <div className={cn("grid items-center gap-y-2 text-xs", inside ? "grid-cols-[72px_1fr] gap-x-2" : "grid-cols-[112px_1fr] gap-x-4")}>
         {how === "simple" && <><span>Triangles</span><NumberField aria-label="Triangles" value={target} min={12} max={5000} step={50} integer onValue={setTarget} className="w-32" /></>}
-        <span>Surface</span><SelectBox aria-label="Surface" className="w-full" value={type} onChange={(e) => setType(e.target.value)}>{codesIn(SURFACES, ed.game.id).map((x: any) => <option key={x.key} value={x.key}>{x.title}</option>)}</SelectBox>
+        <span>Surface</span><SelectBox aria-label="Surface" className="w-full" value={type} onChange={(e) => setType(e.target.value)}>{surfaceOptions()}</SelectBox>
         <span>Footsteps</span><StepsSelect value={sound} onValue={(n) => setSound(n || 0)} />
         <span /><p className="m-0 text-[11.5px] text-muted-foreground">{s.text}</p>
       </div>}

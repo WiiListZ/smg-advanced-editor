@@ -4,6 +4,7 @@ import { ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpAZ, ChevronDown, ChevronRight, 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Separator } from "@/components/ui/separator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,7 @@ export function columnInfo(name: string): { label: string; text: string; options
 }
 
 // ---- The list on the left ----------------------------------------------------------------------
-type Line = { key: string; depth: number; title: string; sub?: string; path?: string; inner?: string; open?: boolean; toggle?: string; changed?: boolean };
+type Line = { key: string; depth: number; title: string; /** Its name in the files, when the title is another. */ code?: string; sub?: string; path?: string; inner?: string; open?: boolean; toggle?: string; changed?: boolean };
 const contents = new WeakMap<object, Map<string, string[]>>();
 function useContents(path: string | null) {
   const store = contents.get(ed.game) || contents.set(ed.game, new Map()).get(ed.game)!; const [, again] = React.useState(0);
@@ -37,27 +38,35 @@ function useContents(path: string | null) {
   return { store, read };
 }
 function TableList({ now }: { now: { path: string; inner: string } | null }) {
-  const [q, setQ] = React.useState(""), [open, setOpen] = React.useState<Set<string>>(() => new Set(["now", "game", "galaxy"])), { store, read } = useContents(now?.path || null);
+  const [q, setQ] = React.useState(""), [open, setOpen] = React.useState<Set<string>>(() => new Set(["game", "galaxy"])), { store, read } = useContents(now?.path || null);
   const { value: archives } = useJob<string[]>(async () => (await ed.game.list("", true)).filter((f: any) => !f.dir && /\.arc$/i.test(f.path) && !/^(LayoutData|HomeButton2|ModuleData|MovieData|DemoData)\//i.test(f.path)).map((f: any) => f.path), [ed.game, ed.previewStamp]);
   const have = React.useMemo(() => new Set((archives || []).map((p) => p.toLowerCase())), [archives]), text = q.trim().toLowerCase(), hit = (...s: (string | undefined)[]) => !text || text.split(/\s+/).every((w) => s.some((x) => x?.toLowerCase().includes(w)));
-  const toggle = (id: string, path?: string) => { const n = new Set(open); if (n.has(id)) n.delete(id); else { n.add(id); if (path) void read(path); } setOpen(n); };
-  const lines: Line[] = [], group = (id: string, title: string, sub: string, fill: () => Line[]) => { const list = fill(); if (text && !list.length) return; const on = open.has(id) || !!text; lines.push({ key: id, depth: 0, title, sub, open: on, toggle: id }); if (on) lines.push(...list); };
-  const archive = (path: string, title: string): Line[] => { const on = open.has(path); return [{ key: path, depth: 1, title, sub: path, open: on, toggle: path, path }, ...(on ? (store.get(path) || []).map((inner) => ({ key: `${path}|${inner}`, depth: 2, title: tableNote(inner, path, ed.game.id)?.[0] || inner.split("/").pop()!, sub: inner, path, inner })) : [])]; };
-  // The archive of the open table, with the tables beside it.
-  if (now && !text) group("now", ed.objectTitle(now.path.split("/").pop()!.replace(/\.arc$/i, "")), now.path, () => (store.get(now.path) || []).map((inner) => ({ key: `now|${inner}`, depth: 1, title: tableNote(inner, now.path, ed.game.id)?.[0] || inner.split("/").pop()!, sub: inner, path: now.path, inner })));
-  group("game", "Whole game", "", () => (GAME_TABLES as any)[ed.game.id].filter((t: any) => have.has(t[0].toLowerCase()) && hit(t[1], t[2], t[3])).map((t: any) => ({ key: `${t[0]}|${t[1]}|g`, depth: 1, title: t[2], sub: t[1], path: t[0], inner: t[1] })));
-  if (ed.stage) group("galaxy", ed.galaxyTitle(ed.stage.name), "Open galaxy", () => [...ed.stage.zones.values()].flatMap((z: any) => Object.entries(z.archives).filter(([, d]: any) => d).map(([part, d]: any) => ({ z, part, d }))).filter(({ z, part, d }: any) => hit(zoneTitle(z.name), part, d.path)).flatMap(({ z, part, d }: any) => archive(d.path, `${zoneTitle(z.name)} · ${part}`)));
-  group("objects", "Objects", "ObjectData", () => (archives || []).filter((p) => /^ObjectData\//i.test(p) && hit(p, ed.objectTitle(p.slice(11, -4)))).flatMap((p) => archive(p, ed.objectTitle(p.slice(11, -4)))));
-  group("stages", "Galaxies and zones", "StageData", () => (archives || []).filter((p) => /^StageData\//i.test(p) && hit(p)).flatMap((p) => archive(p, p.split("/").pop()!.replace(/\.arc$/i, ""))));
-  group("others", "Other archives", "", () => (archives || []).filter((p) => !/^(ObjectData|StageData)\//i.test(p) && hit(p)).flatMap((p) => archive(p, p.split("/").pop()!.replace(/\.arc$/i, ""))));
+  const bare = (p: string) => p.split("/").pop()!.replace(/\.(arc|bcsv|tbl|banmt|bcam)$/i, ""), layer = (p: string) => { const m = /\/(common|layer[a-p])\//i.exec(p); return m ? ` · ${/^c/i.test(m[1]) ? "Always" : `Layer ${m[1].slice(-1).toUpperCase()}`}` : ""; }, named = (title: string, file: string) => (title === bare(file) || title === file.split("/").pop() ? { title } : { title, code: bare(file) }), table = (key: string, depth: number, path: string, inner: string): Line => ({ key: `${key}|${path}|${inner}`, depth, ...named(`${tableNote(inner, path, ed.game.id)?.[0] || bare(inner)}${layer(inner)}`, inner), sub: `${path} · ${inner}`, path, inner });
+  const toggle = (key: string, path?: string) => { const id = key.toLowerCase(), n = new Set(open); if (n.has(id)) n.delete(id); else { n.add(id); if (path) void read(path); } setOpen(n); };
+  const lines: Line[] = [], group = (id: string, title: string, sub: string, fill: () => Line[], code?: string) => { const list = fill(); if (text && !list.length) return; const on = open.has(id) || !!text; lines.push({ key: id, depth: 0, title, code, sub, open: on, toggle: id }); if (on) lines.push(...list); };
+  const archive = (id: string, path: string, title: string): Line[] => { const key = `${id}|${path}`, on = open.has(key.toLowerCase()); return [{ key, depth: 1, ...named(title, path), sub: path, open: on, toggle: key, path }, ...(on ? (store.get(path) || []).map((inner) => table(id, 2, path, inner)) : [])]; };
+  /** A file of StageData: the galaxy or the zone, and which part of it. */
+  const stageTitle = (p: string) => { const [folder, file] = p.slice(10).split("/"), name = file ? folder : bare(p), part = file ? bare(file).slice(folder.length) : ""; return `${ed.stages?.galaxies.some((g: any) => g.name === name) ? ed.galaxyTitle(name) : zoneTitle(name)}${part ? ` · ${part}` : ""}`; };
+  group("game", "Whole game", "", () => (GAME_TABLES as any)[ed.game.id].filter((t: any) => have.has(t[0].toLowerCase()) && hit(t[1], t[2], t[3])).map((t: any) => table("game", 1, t[0], t[1])));
+  if (ed.stage) group("galaxy", ed.galaxyTitle(ed.stage.name), "Open galaxy", () => [...ed.stage.zones.values()].flatMap((z: any) => Object.entries(z.archives).filter(([, d]: any) => d).map(([part, d]: any) => ({ z, part, d }))).filter(({ z, part, d }: any) => hit(zoneTitle(z.name), part, d.path)).flatMap(({ z, part, d }: any) => archive("galaxy", d.path, `${zoneTitle(z.name)} · ${part}`)), ed.stage.name);
+  group("objects", "Objects", "ObjectData", () => (archives || []).filter((p) => /^ObjectData\//i.test(p) && hit(p, ed.objectTitle(p.slice(11, -4)))).flatMap((p) => archive("objects", p, ed.objectTitle(p.slice(11, -4)))));
+  group("stages", "Galaxies and zones", "StageData", () => (archives || []).filter((p) => /^StageData\//i.test(p) && hit(p, stageTitle(p))).flatMap((p) => archive("stages", p, stageTitle(p))));
+  group("others", "Other archives", "", () => (archives || []).filter((p) => !/^(ObjectData|StageData)\//i.test(p) && hit(p)).flatMap((p) => archive("others", p, bare(p))));
+  // The same table can be in more than one group: the row that was clicked is the one marked. A table opened from elsewhere is looked for, and its archive is opened where it is.
+  const [picked, setPicked] = React.useState<string | null>(null), id = now ? `|${now.path}|${now.inner}`.toLowerCase() : null, chosen = id && picked?.toLowerCase().endsWith(id) ? picked : null;
+  React.useEffect(() => {
+    if (!now || !id || chosen) return; const same = (p: string) => p.toLowerCase() === now.path.toLowerCase(), known = (GAME_TABLES as any)[ed.game.id].some((t: any) => same(t[0]) && t[1].toLowerCase() === now.inner.toLowerCase());
+    const where = known ? "game" : ed.stage && [...ed.stage.zones.values()].some((z: any) => Object.values(z.archives).some((d: any) => d && same(d.path))) ? "galaxy" : /^ObjectData\//i.test(now.path) ? "objects" : /^StageData\//i.test(now.path) ? "stages" : "others"; setPicked(`${where}|${now.path}|${now.inner}`); setOpen((o) => new Set([...o, where, ...(known ? [] : [`${where}|${now.path}`.toLowerCase()])])); void read(now.path);
+  }, [id, chosen]);
+  const mark = lines.findIndex((l) => l.inner && l.key.toLowerCase() === chosen?.toLowerCase());
   return (
-    <aside className="flex w-[290px] shrink-0 flex-col border-r">
+    <aside className="flex h-full flex-col">
       <div className="shrink-0 border-b p-2"><div className="relative"><Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a table or an archive" aria-label="Find a table" className="h-8 pl-8 text-xs" /></div></div>
-      <VirtualRows items={lines} rowHeight={26} resetKey={text} row={(l) => {
-        const on = now && l.inner === now.inner && l.path === now.path, own = l.path && !l.inner && ed.game.modFiles.has(l.path.toLowerCase());
-        return <button key={l.key} type="button" data-table={l.inner ? `${l.path}|${l.inner}` : undefined} data-archive={!l.inner ? l.path : undefined} title={l.sub} onClick={() => (l.inner ? ((ed.tableTarget = { path: l.path!, inner: l.inner }), ed.notify()) : toggle(l.toggle!, l.path))} style={{ paddingLeft: 6 + l.depth * 14 }} className={cn("flex h-[26px] w-full cursor-pointer items-center gap-1.5 rounded pr-2 text-left text-xs hover:bg-accent/70", on && "bg-accent", l.depth === 0 && "font-semibold")}>
+      <VirtualRows items={lines} rowHeight={26} resetKey={text} show={text ? -1 : mark} showKey={chosen} row={(l) => {
+        const on = lines[mark] === l, own = l.path && !l.inner && ed.game.modFiles.has(l.path.toLowerCase());
+        return <button key={l.key} type="button" data-table={l.inner ? `${l.path}|${l.inner}` : undefined} data-archive={!l.inner ? l.path : undefined} title={l.sub} onClick={() => (l.inner ? (setPicked(l.key), (ed.tableTarget = { path: l.path!, inner: l.inner }), ed.notify()) : toggle(l.toggle!, l.path))} style={{ paddingLeft: 6 + l.depth * 14 }} aria-current={on || undefined} className={cn("flex h-[26px] w-full cursor-pointer items-center gap-1.5 rounded pr-2 text-left text-xs", on ? "bg-accent" : "hover:bg-accent/40", l.depth === 0 && "font-semibold")}>
           {l.inner ? <Table2 className="size-3.5 shrink-0 text-muted-foreground" /> : l.open ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
-          {l.depth === 1 && !l.inner && <FileArchive className="size-3.5 shrink-0 text-muted-foreground" />}<span className="min-w-0 flex-1 truncate">{l.title}</span>{own && <span title="Changed by you" className="size-1.5 shrink-0 rounded-full bg-sky-400" />}{l.open && l.path && !store.get(l.path)?.length && <span className="shrink-0 text-[10.5px] font-normal text-muted-foreground">{store.has(l.path) ? "no tables" : "…"}</span>}
+          {l.depth === 1 && !l.inner && <FileArchive className="size-3.5 shrink-0 text-muted-foreground" />}<span className="min-w-0 flex-1 truncate">{l.title}{l.code && <span className="font-normal text-muted-foreground"> ({l.code})</span>}</span>{own && <span title="Changed by you" className="size-1.5 shrink-0 rounded-full bg-sky-400" />}{l.open && l.path && !store.get(l.path)?.length && <span className="shrink-0 text-[10.5px] font-normal text-muted-foreground">{store.has(l.path) ? "no tables" : "…"}</span>}
         </button>;
       }} />
     </aside>
@@ -137,7 +146,7 @@ function Grid({ table, rows, cur, anchor, setCur, edit, sort, setSort, widths, s
 // ---- One row, with explanations ------------------------------------------------------------------
 function RowPanel({ table, row, index, edit }: { table: any; row: any; index: number; edit: (label: string, fn: () => void, key?: string) => void }) {
   return (
-    <aside className="flex w-[300px] shrink-0 flex-col border-l" data-row-panel>
+    <aside className="flex h-full flex-col" data-row-panel>
       <div className="flex h-9 shrink-0 items-center border-b px-3 text-[13px] font-semibold">Row {index}</div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
         {table.fields.map((f: any) => { const i = columnInfo(f.name), v = row[f.name], set = (x: any, key?: string) => edit(`Change ${i.label}`, () => { row[f.name] = x; }, key);
@@ -174,7 +183,7 @@ function TableEditor({ path, inner }: { path: string; inner: string }) {
   };
   const B = ({ icon: I, title, text: t, onClick, disabled }: any) => <Hint title={title} text={t}><Button size="icon" variant="ghost" className="size-7" aria-label={title} disabled={disabled} onClick={onClick}><I /></Button></Hint>;
   return (
-    <div className="flex min-w-0 flex-1 flex-col" data-table-open={inner}>
+    <div className="flex h-full min-w-0 flex-col" data-table-open={inner}>
       <div className="shrink-0 border-b px-3 py-2"><div className="flex items-baseline gap-2"><h2 className="m-0 truncate text-[13px] font-semibold">{note?.[0] || inner.split("/").pop()}</h2><span className="min-w-0 truncate text-[11px] text-muted-foreground">{path} · {inner}</span></div>{note?.[1] && <p className="m-0 mt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">{note[1]}</p>}</div>
       <div className="flex h-10 shrink-0 items-center gap-0.5 border-b px-2">
         <Button size="sm" variant="secondary" className="mr-1 h-7" onClick={() => add()}><Plus /> Row</Button>
@@ -184,7 +193,7 @@ function TableEditor({ path, inner }: { path: string; inner: string }) {
         <div className="relative ml-auto w-52"><Search className="absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => { setQ(e.target.value); setCur({ r: 0, c: at.c }); }} placeholder="Find in this table" aria-label="Find in this table" className="h-7 pl-7 text-xs" /></div>
         <span className="mx-2 shrink-0 text-[11px] tabular-nums text-muted-foreground">{text ? `${rows.length} of ${table.rows.length}` : table.rows.length} rows</span><Hint title="One row at a time" text="Every value of the chosen row with what it means."><Button size="icon" variant={panel ? "secondary" : "ghost"} className="size-7" aria-pressed={panel} aria-label="One row at a time" onClick={() => setPanel(!panel)}><PanelRight /></Button></Hint>
       </div>
-      <div className="flex min-h-0 flex-1"><Grid table={table} rows={rows} cur={at} anchor={an} setCur={setCur} edit={edit} sort={sort} setSort={setSort} widths={widths} setWidths={(w) => setCustom((c) => ({ ...c, ...w }))} onColumn={(a, f) => void column(a, f)} />{panel && row && <RowPanel table={table} row={row} index={real} edit={edit} />}</div>
+      <ResizablePanelGroup direction="horizontal" autoSaveId="table-row" className="min-h-0 flex-1"><ResizablePanel id="grid" order={1} minSize={30} className="flex"><Grid table={table} rows={rows} cur={at} anchor={an} setCur={setCur} edit={edit} sort={sort} setSort={setSort} widths={widths} setWidths={(w) => setCustom((c) => ({ ...c, ...w }))} onColumn={(a, f) => void column(a, f)} /></ResizablePanel>{panel && row && <><ResizableHandle /><ResizablePanel id="row" order={2} defaultSize={25} minSize={15}><RowPanel table={table} row={row} index={real} edit={edit} /></ResizablePanel></>}</ResizablePanelGroup>
     </div>
   );
 }
@@ -192,9 +201,9 @@ function TableEditor({ path, inner }: { path: string; inner: string }) {
 export function TablesView() {
   useEditor(); const t = ed.tableTarget;
   return (
-    <div className="flex h-full" data-view="tables">
-      <TableList now={t} />
-      {t ? <TableEditor key={`${t.path}|${t.inner}`} path={t.path} inner={t.inner} /> : <div className="flex-1"><Empty icon={Table2} title="Choose a table" text="Click a cell to choose it, type to change it. Copy and paste work with any spreadsheet, and every change can be undone." /></div>}
-    </div>
+    <ResizablePanelGroup direction="horizontal" autoSaveId="tables" data-view="tables">
+      <ResizablePanel defaultSize={22} minSize={12} maxSize={50}><TableList now={t} /></ResizablePanel><ResizableHandle />
+      <ResizablePanel minSize={35}>{t ? <TableEditor key={`${t.path}|${t.inner}`} path={t.path} inner={t.inner} /> : <div className="h-full"><Empty icon={Table2} title="Choose a table" text="Click a cell to choose it, type to change it. Copy and paste work with any spreadsheet, and every change can be undone." /></div>}</ResizablePanel>
+    </ResizablePanelGroup>
   );
 }

@@ -1,5 +1,5 @@
 // Actions shared by the menus, the toolbar and the keyboard, and the list of workspaces.
-import { AudioLines, Boxes, Clapperboard, Code2, FolderArchive, Globe2, House, Library, Map, MessageSquareText, Orbit, PackageCheck, Table2, type LucideIcon } from "lucide-react";
+import { AppWindow, AudioLines, Boxes, Clapperboard, Code2, FolderArchive, Globe2, House, Library, Map, MessageSquareText, Orbit, PackageCheck, Table2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ed, type Workspace } from "./editor";
 import { collision } from "./collision";
@@ -29,6 +29,7 @@ export const WORKSPACES: { id: Workspace; label: string; icon: LucideIcon; text:
   { id: "worldmap", label: "World map", icon: Map, text: "The maps the ship travels on: points, ways, galaxies, star gates, pipes and portals." },
   { id: "gle", label: "Galaxy Level Engine", icon: Orbit, text: "An engine for whole new games: your own galaxies, hubs, star list and rules, without the world maps." },
   { id: "models", label: "Models", icon: Boxes, text: "Every model of the game with its textures, animations and collision." },
+  { id: "screens", label: "Screens and HUD", icon: AppWindow, text: "Counters, menus, balloons and title cards: their parts, pictures and movements." },
   { id: "cutscenes", label: "Cutscenes", icon: Clapperboard, text: "Tell a scene step by step, with its pictures and words, or on a time line." },
   { id: "text", label: "Dialogue", icon: MessageSquareText, text: "What characters say, and how a talk goes on." },
   { id: "audio", label: "Audio", icon: AudioLines, text: "Music and which galaxy plays it, sounds, musical effects, and the speaker of the Wii Remote." },
@@ -116,6 +117,7 @@ export async function toPlay(): Promise<any> {
   return own ? { language, game: base.root, mod: own.root, name: m.name, xmlPath: own.xmlPath, options: own.mod.options.map((o: any) => ({ section: o.section, option: o.option, id: o.id, choice: o.chosen })) } : { language, game: base.root, mod: ed.mod.path, name: m.name, xml: await riivolutionXml("/"), options: [{ section: m.name, option: m.name }] };
 }
 export async function playInDolphin() {
+  if (ed.filesOnly) { toast("Only the opened files are being edited", { description: "Close them from the File menu to play the game." }); return; }
   if (ed.inGame && ed.base) {
     try { const what = await toPlay(); if (!what) return; await api.play(what); const n = ed.game?.scripts?.active.length || 0; toast.success("Dolphin is starting", n ? { description: `${n === 1 ? "Your script is" : `Your ${n} scripts are`} not in the game: code only works in a mod.`, action: { label: "Make a mod…", onClick: () => void ed.needMod("Scripts are loaded into the game by Riivolution or Dolphin, and that needs a mod.") }, duration: 9000 } : undefined); } catch (e) { ed.fail("Dolphin could not start", e); }
     return;
@@ -144,6 +146,7 @@ export function onKeyDown(e: KeyboardEvent) {
   if (ctrl && k === ",") { done(); void dialogs.open("settings"); return; }
   if (ctrl && e.shiftKey && k === "n") { done(); void createGalaxy(); return; }
   if (ctrl && k === "n") { done(); void newMod(); return; }
+  if (ctrl && e.shiftKey && k === "o") { done(); void ed.pickFiles(); return; }
   if (ctrl && k === "o") { done(); void ed.openFolder(); return; }
   if (e.key === "Escape" && ed.inWindow) { const el = e.target as HTMLElement; done(); if (el.closest?.("input, textarea, [contenteditable=true]")) el.blur(); else ed.closeTool(); return; }
   if (typing(e.target)) return;

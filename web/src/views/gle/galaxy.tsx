@@ -4,6 +4,7 @@ import { Globe2, Plus, SquareMousePointer, Star, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SelectBox } from "@/components/ui/select-box";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { Empty, Row, SectionTitle } from "@/app/common";
 import { ed } from "@/app/editor";
 import { takeOut } from "@/app/gle";
@@ -27,9 +28,10 @@ export function Stars() {
   const s = ed.stage, t = s.scenarios, rows = [...t.rows].sort((a: any, b: any) => a.ScenarioNo - b.ScenarioNo) as any[], row = rows.find((r) => r.ScenarioNo === ed.scenario) || rows[0], no = row?.ScenarioNo, opens = info().rows.filter((r: any) => r.Type === "Unlock" && r.Param00Int === no), mask = info().rows.find((r: any) => r.Type === "Mask" && r.Param00Int === no), top = one("TopNo")?.Param00Int ?? 4, [g, n] = String(mask?.Param00Str || "").split(" ");
   if (!row) return null; const set = (v: any) => ed.edit(`Change star ${no}`, [t], () => { for (const k of Object.keys(v)) needColumn(t, k); Object.assign(row, v); });
   return <><Head title="Stars" text="When each star can be chosen, its colour, and how the star menu shows them." />
-    <div className="grid grid-cols-[minmax(220px,38%)_minmax(0,1fr)] items-start gap-4">
-      <div className="flex flex-col gap-1 rounded-md border p-1">{rows.map((r) => { const o = info().rows.filter((x: any) => x.Type === "Unlock" && x.Param00Int === r.ScenarioNo); return <button key={r.ScenarioNo} type="button" data-gle-star={r.ScenarioNo} aria-pressed={r === row} onClick={() => ed.setScenario(r.ScenarioNo)} className={cn("flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent", r === row && "bg-accent")}><Star className="size-4 shrink-0 fill-current" style={{ color: STAR_COLORS.find(([c]) => c === (r.PowerStarColor || 0))?.[2] as string || "#ffd84a" }} /><span className="min-w-0 flex-1"><span className="block truncate text-xs">{r.ScenarioNo}: {ed.starTitle(s.name, r.ScenarioNo)}</span><span className="block truncate text-[11px] text-muted-foreground">{!o.length ? "Never opens" : o.map((x: any) => saysChecks(x) || "Open from the start").join(", or ")}</span></span></button>; })}</div>
-      <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex items-start gap-4">
+      <div className="flex w-[38%] min-w-[220px] shrink-0 flex-col gap-1 rounded-md border p-1">{rows.map((r) => { const o = info().rows.filter((x: any) => x.Type === "Unlock" && x.Param00Int === r.ScenarioNo); return <button key={r.ScenarioNo} type="button" data-gle-star={r.ScenarioNo} aria-pressed={r === row} onClick={() => ed.setScenario(r.ScenarioNo)} className={cn("flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent", r === row && "bg-accent")}><Star className="size-4 shrink-0 fill-current" style={{ color: STAR_COLORS.find(([c]) => c === (r.PowerStarColor || 0))?.[2] as string || "#ffd84a" }} /><span className="min-w-0 flex-1"><span className="block truncate text-xs">{r.ScenarioNo}: {ed.starTitle(s.name, r.ScenarioNo)}</span><span className="block truncate text-[11px] text-muted-foreground">{!o.length ? "Never opens" : o.map((x: any) => saysChecks(x) || "Open from the start").join(", or ")}</span></span></button>; })}</div>
+      <Grip id="gle-records" gap={4} min={220} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Row label="Colour"><Choice name="PowerStarColor" number value={row.PowerStarColor || 0} options={STAR_COLORS.map(([v, l]) => [v, l]) as any} onValue={(PowerStarColor) => set({ PowerStarColor })} /></Row>
         <Row label="Kind"><Choice name="PowerStarType" value={row.PowerStarType} options={STAR_TYPES as any} onValue={(PowerStarType) => set({ PowerStarType })} /></Row>
         <Row label="Counts as another star" text="Taking it gives a star of another galaxy instead. Needed for stars in a hub, and for a galaxy with more than 8 stars."><GalaxyBox none="No, it is its own" value={g || ""} onValue={(v) => { if (!v) { if (mask) removeRow(ed.game, info(), mask, "It counts as itself"); } else if (mask) setRow(ed.game, info(), mask, { Param00Str: `${v} 1` }); else addRow(ed.game, info(), { Type: "Mask", Param00Int: no, Param00Str: `${v} 1` }, "Counts as another star"); }} /></Row>

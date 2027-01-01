@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { SelectBox } from "@/components/ui/select-box";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { dialogs } from "@/app/dialogs-store";
 import { useActivityNote } from "@/app/discord-activity";
 import { ed, type GameId } from "@/app/editor";
@@ -134,9 +135,9 @@ export function RiivolutionDialog({ path: first, guard, close }: { path?: string
         {xmlPath && <Button size="sm" variant="ghost" className="h-8" onClick={() => void saveXml(true)}>Save as…</Button>}
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:flex">
         {/* What the player sees */}
-        <div className="flex min-h-0 flex-col rounded-md border">
+        <div className="flex min-h-0 flex-col rounded-md border max-lg:!w-auto max-lg:!max-w-none lg:w-[41%] lg:shrink-0">
           <div className="flex items-center gap-2 border-b px-2.5 py-1.5 text-[11px]"><span className="flex-1 font-medium">Riivolution menu</span><Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" data-add-section onClick={() => update((m) => { m.sections.push({ name: "New section", attrs: {}, options: [] }); })}><Plus /> Section</Button></div>
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2 text-xs">
             {mod.sections.map((s: any, si: number) => (
@@ -166,8 +167,9 @@ export function RiivolutionDialog({ path: first, guard, close }: { path?: string
           </div>
         </div>
 
+        <Grip id="riivolution" gap={3} min={300} className="max-lg:hidden" />
         {/* The patches and their files */}
-        <div className="flex min-h-0 flex-col rounded-md border">
+        <div className="flex min-h-0 min-w-0 flex-col rounded-md border lg:flex-1">
           <div className="flex flex-wrap items-center gap-1.5 border-b px-2.5 py-1.5 text-[11px]">
             <span className="font-medium">Patch</span>
             <SelectBox aria-label="Patch" className="h-7 w-52" value={String(index)} onChange={(e) => setIndex(Number(e.target.value))}>{mod.patches.length ? mod.patches.map((p: any, i: number) => <option key={i} value={String(i)}>{p.attrs.id || `(patch ${i + 1})`} · {p.items.length}</option>) : <option value="0">No patch</option>}</SelectBox>

@@ -7,7 +7,7 @@ import { OP, WIDE } from "./code.js";
 import { nativeOf, nativesOf } from "./cpp.js";
 import { codesOf, REGIONS, symbolsOf } from "./kamek.js";
 import { assemble } from "./ppc.js";
-import { leadsOf, roomOf } from "./project.js";
+import { leadsOf, roomOf, usesOf } from "./project.js";
 import { quicken, sharedCode } from "./quick.js";
 const TEXT = 0, DATA = 1, EMPTY = 2, ADDR32 = 1, LO = 4, HI = 5, HA = 6, REL24 = 10, WRITE32 = 32, IF_WRITE32 = 36, BRANCH = 64, BRANCH_LINK = 65, ABSOLUTE = 0xfffffe, LOADER = 0x80001800, LOADER_ROOM = 0x1800;
 const even = (n, a = 32) => (n + a - 1) & -a, hex = (v, n = 8) => (v >>> 0).toString(16).toUpperCase().padStart(n, "0");
@@ -89,7 +89,7 @@ export function link(machine, { region = "SB4E", scripts = [], copies = [], addr
   const far = (id, address, ...values) => extra.push(((id << 24) | ABSOLUTE) >>> 0, address >>> 0, ...values.map((v) => v >>> 0)), hook = (id, address, what) => hooks.push([id, address, what]);
   const makers = all.write(); let makerCount = 0, tried = null; const maker = (name, make, what, add) => { makers.text(name).to(creatorOf(all, make, what, add)); makerCount++; };
   if (scripts.length) {
-    const keys = nativesOf(scripts.map((s) => s.program)), native = new Map(keys.map((k, i) => [k, i])), uses = [...new Set(scripts.flatMap((s) => [...s.uses]))].reduce((n, u) => { const bit = machine.uses[u.replace(/\W/g, "_").toUpperCase()]; if (!bit) throw new Error(`No use ${u}`); return n | bit; }, 0);
+    const keys = nativesOf(scripts.map((s) => s.program)), native = new Map(keys.map((k, i) => [k, i])), uses = (one) => usesOf(scripts, one).reduce((n, u) => { const bit = machine.uses[u.replace(/\W/g, "_").toUpperCase()]; if (!bit) throw new Error(`No use ${u}`); return n | bit; }, 0);
     const table = all.write(); for (const k of keys) { const f = nativeOf(k), fn = machine.functions[k]; if (fn === undefined) throw new Error(`The prepared code of the scripts does not have ${k}: it is older than the editor`); table.text(k); if (fn) table.to(fn[0], fn[1]); else table.u32(0); table.text(f.signs).text(f.spec).u8(machine.kinds.indexOf(f.kind)).u8(f.prop ? 1 : 0).align(4); }
     all.name("cNatives", table.done()); all.s32("cNativeCount", keys.length);
     const shared = quick ? sharedPiece(all) : null; all.name("cQuick", shared ? shared.id : all.add({ kind: TEXT, size: 8, align: 4, data: bytesOf([0x38600000, 0x4e800020]), links: [] }));
@@ -100,7 +100,7 @@ export function link(machine, { region = "SB4E", scripts = [], copies = [], addr
     const symbols = all.write(), address = (n) => { const a = here[n]; if (!a) throw new Error(`"${n}" is not in the list of the game's names for ${region}`); return a; }; for (const n of symbolsOf(scripts.map((s) => s.kamek)).names) symbols.text(n).u32(address(n));
     for (const text of codesOf(scripts.map((s) => s.kamek))) { const { words, links } = assemble(text), d = new DataView(new ArrayBuffer(words.length * 4)); words.forEach((w, i) => d.setUint32(i * 4, w)); symbols.text(text).to(all.add({ kind: TEXT, size: words.length * 4, align: 4, data: new Uint8Array(d.buffer), links: links.map(([off, type, p]) => [off, type, { address: (p.name ? address(p.name) : 0) + p.offset }, 0]) })); }
     all.name("cSymbols", symbols.u32(0).u32(0).done());
-    for (const s of scripts) if (!s.module && !s.mod) maker(s.name, entry.createScript, scriptOf(all, s.program, program.get(s.name), uses));
+    for (const s of scripts) if (!s.module && !s.mod) maker(s.name, entry.createScript, scriptOf(all, s.program, program.get(s.name), uses(s)));
     for (const n of new Set(scripts.flatMap((s) => s.kamek.objects))) maker(n, entry.createBuilt, all.text(n));
     if (mods.length) { hook(BRANCH_LINK, place("main") + 0xe4, entry.startGame); hook(BRANCH, place("initAfterStationedResourceLoaded__18GameSystemFunctionFv") + 4, entry.readyGame); hook(BRANCH_LINK, place("frameLoop__10GameSystemFv") + 0x30, entry.updateGame); hook(BRANCH_LINK, place("completeCameraParameters__2MRFv") + 0x10, entry.closeCameras); hook(ADDR32, place("__vt__9GameScene") + 0x10, entry.startLevel); }
     for (const p of scripts.flatMap((s) => s.kamek.patches)) {

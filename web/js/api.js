@@ -39,6 +39,9 @@ export const api = {
   /** New versions. checkUpdates: { supported, available, version, title, notes, url }; downloadUpdate and updateProgress: { phase, received, total, error }. Notes: of the version installed from here, and of the running one. */
   checkUpdates: () => get('updates'), downloadUpdate: () => post('updates'), updateProgress: () => get('update-progress'), applyUpdate: () => post('update-apply'), installedNotes: () => get('release-notes'), markNotesShown: () => post('release-notes'), versionNotes: () => get('version-notes'),
   exists: async (path) => (await get(`exists?path=${q(path)}`)).exists,
+  /** Files and folders opened by themselves: [{ path, dir, files }]. They can be saved from now on. */
+  openPaths: (paths) => post('open-paths', { paths }), findDropped: async (list) => (await post('find-dropped', { list })).paths,
+  fileTypes: () => get('file-types'), setFileTypes: (on, all = false) => post('file-types', { on, all }),
   openFile: async (filters, title) => (await post('open-dialog', { filters, title })).path,
   openFiles: async (filters, title) => (await post('open-dialog', { filters, title, many: true })).paths,
   saveFile: async (name, filters, title) => (await post('save-dialog', { name, filters, title })).path,

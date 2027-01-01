@@ -30,6 +30,7 @@ import { ObjectDatabase } from "@/views/level/ObjectDatabase";
 import { RiivolutionDialog } from "@/views/RiivolutionDialog";
 import { NewGalaxyDialog } from "@/views/NewGalaxy";
 import { AddLanguage } from "@/views/AddLanguage";
+import { ScreenLanguages } from "@/views/layout/ScreenLanguages";
 import { NewWayDialog } from "@/views/gle/NewWay";
 import { MissingModels } from "@/views/level/MissingModels";
 import { GhostsWindow } from "@/views/level/Ghosts";
@@ -48,6 +49,7 @@ import { UniqueObject } from "@/views/models/Unique";
 import { CollisionEditor } from "@/views/models/CollisionEditor";
 import { TextureEditor } from "@/views/models/TextureEditor";
 import { PhotoDialog, PictureEditor } from "@/views/PictureEditor";
+import { PictureFile } from "@/views/files/PictureFile";
 import { ObjectSoundsDialog } from "@/views/audio/ObjectSounds";
 import { SoundPicker } from "@/views/audio/sounds";
 import { TextureImport } from "@/views/models/Textures";
@@ -81,6 +83,7 @@ const WINDOWS: Record<string, { size: string; bare?: boolean; body: (props: any)
   addObject: { size: "flex h-[min(860px,93vh)] max-w-[min(1240px,96vw)] flex-col overflow-hidden", body: (p) => <AddObject {...p} /> },
   addByName: { size: "flex h-[min(620px,92vh)] max-w-[840px] flex-col overflow-hidden", body: (p) => <AddByName {...p} /> },
   newGalaxy: { size: "flex max-h-[92vh] max-w-[min(1080px,96vw)] flex-col overflow-hidden", body: (p) => <NewGalaxyDialog {...p} /> },
+  screenLanguages: { size: "max-w-[620px]", body: (p) => <ScreenLanguages {...p} /> },
   addLanguage: { size: "max-w-[560px]", body: (p) => <AddLanguage {...p} /> },
   newWay: { size: "max-w-[600px]", body: (p) => <NewWayDialog {...p} /> },
   ghosts: { size: "flex h-[min(720px,92vh)] max-w-[min(1000px,96vw)] flex-col overflow-hidden", body: (p) => <GhostsWindow {...p} /> },
@@ -91,6 +94,7 @@ const WINDOWS: Record<string, { size: string; bare?: boolean; body: (props: any)
   textures: { size: "flex h-screen max-w-[min(1760px,97vw)] flex-col gap-0 overflow-hidden p-0", bare: true, body: (p) => <TextureEditor {...p} /> },
   collision: { size: "flex h-screen max-w-[min(1760px,97vw)] flex-col gap-0 overflow-hidden p-0", bare: true, body: (p) => <CollisionEditor {...p} /> },
   galaxyPicture: { size: "flex h-[min(800px,94vh)] max-w-[min(1440px,97vw)] flex-col gap-0 overflow-hidden p-0", bare: true, body: (p) => <PictureEditor {...p} /> },
+  pictureFile: { size: "flex h-[min(860px,94vh)] max-w-[min(1440px,97vw)] flex-col gap-0 overflow-hidden p-0", bare: true, body: (p) => <PictureFile {...p} /> },
   song: { size: "flex h-[min(600px,94vh)] max-w-[min(1360px,97vw)] flex-col gap-0 overflow-hidden p-0", bare: true, body: (p) => <SongEditor {...p} /> },
   objectSounds: { size: "flex h-[min(900px,95vh)] max-w-[min(1440px,97vw)] flex-col gap-0 overflow-hidden p-0", bare: true, body: (p) => <ObjectSoundsDialog {...p} /> },
   pickSound: { size: "flex h-[min(760px,92vh)] max-w-[620px] flex-col overflow-hidden", body: (p) => <SoundPicker {...p} /> },
@@ -110,7 +114,7 @@ const WINDOWS: Record<string, { size: string; bare?: boolean; body: (props: any)
   importModel: { size: "flex h-[min(860px,94vh)] max-w-[min(1160px,96vw)] flex-col overflow-hidden", body: (p) => <ImportModelDialog {...p} /> },
 };
 /** Windows that change the game while they are open, as the tools do: leaving one asks about what was changed in it. */
-const EDITORS = new Set(["textures", "collision", "galaxyPicture", "song", "galaxySettings", "stars", "sky", "lights", "ghosts", "objectSounds"]);
+const EDITORS = new Set(["textures", "collision", "galaxyPicture", "pictureFile", "song", "galaxySettings", "stars", "sky", "lights", "ghosts", "objectSounds"]);
 export function DialogHost() { return <>{useDialogStack().map((d) => <OneDialog key={d.id} entry={d} />)}</>; }
 
 class Boundary extends React.Component<{ close: () => void; children: React.ReactNode }, { error: Error | null }> {

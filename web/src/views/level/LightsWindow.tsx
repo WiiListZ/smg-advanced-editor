@@ -7,6 +7,7 @@ import { SelectBox } from "@/components/ui/select-box";
 import { Separator } from "@/components/ui/separator";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { ed, useEditor } from "@/app/editor";
 import { Hint } from "@/app/common";
 import { LiveView, useStageStays, useWindowKeys } from "./LiveView";
@@ -30,8 +31,8 @@ export function LightsWindow({ close }: { close: (goesOn?: boolean) => void }) {
   const Line = ({ row, i, no, onNo, children }: any) => <div className={cn("group flex h-8 items-center gap-2 rounded px-1.5 hover:bg-accent/60", row && at === i && "bg-primary/12 ring-1 ring-inset ring-primary/20")} data-light={row?.AreaLightName}>{no !== undefined && <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{no < 0 ? "all" : no}</span>}{row && <Swatch row={row} />}<button type="button" className="min-w-0 flex-1 cursor-pointer truncate text-left text-xs" title={row?.AreaLightName} onClick={() => row && open(i)}>{row ? lightTitle(row.AreaLightName) : "Missing set"}</button>{children}<Hint title={tried === i ? "Back to the real light" : "Try it on everything"} hoverable={false}><button type="button" aria-label="Try this light" onClick={() => show(i)} className={cn("flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground", tried === i ? "text-sky-300" : "opacity-0 group-hover:opacity-100")}>{tried === i ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}</button></Hint></div>;
   const addTo = (z: any) => { const t = L.zoneTable(z.name), n = nextFree(t.rows.map((r: any) => r.LightID)); ed.edit(`Add light ${n}`, [t], () => { t.rows.push(newRow(t, { LightID: n, AreaLightName: L.rows[L.defaultIndex].AreaLightName })); }); };
   return (
-    <><DialogHeader><DialogTitle>Lights</DialogTitle><DialogDescription>The colour and direction of the light on planets, characters and objects.</DialogDescription></DialogHeader><div className="grid min-h-0 flex-1 grid-cols-[minmax(300px,380px)_minmax(0,1fr)] gap-4" data-lights>
-    <div className="flex min-h-0 flex-col rounded-md border">
+    <><DialogHeader><DialogTitle>Lights</DialogTitle><DialogDescription>The colour and direction of the light on planets, characters and objects.</DialogDescription></DialogHeader><div className="flex min-h-0 flex-1 gap-4" data-lights>
+    <div className="flex min-h-0 w-[380px] shrink-0 flex-col rounded-md border">
       <div className="shrink-0 border-b p-2"><div className="relative"><Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a set of lights in the whole game" aria-label="Find a light" className="h-8 pl-7 text-xs" /></div></div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {text ? <>{sets.slice(0, 200).map((s: any) => <Line key={s.i} row={s.row} i={s.i} />)}{!sets.length && <p className="py-6 text-center text-xs text-muted-foreground">Nothing with this name.</p>}</>
@@ -41,7 +42,8 @@ export function LightsWindow({ close }: { close: (goesOn?: boolean) => void }) {
       </div>
       <p className="m-0 shrink-0 border-t px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">"all" is the light everywhere. The numbers are used by light areas: inside one, its light replaces it.</p>
     </div>
-    <div className="flex min-h-0 flex-col gap-3">
+    <Grip id="lights" gap={4} min={240} max={50} />
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       <LiveView className="h-[clamp(160px,30vh,300px)] w-full" />
       <div className="min-h-0 flex-1 overflow-y-auto pr-2"><LightEditor key={at} row={L.rows[at]} onChoose={open} /></div>
     </div></div></>

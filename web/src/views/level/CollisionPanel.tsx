@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { ed, useEditor } from "@/app/editor";
 import { collision, useCollision, type Brush, type Group, type Shape } from "@/app/collision";
 import { Hint, InfoTip, SectionTitle } from "@/app/common";
-import { CodeSelect, StepsSelect, SURFACE_HELP as HELP, words } from "@/app/surface-fields";
+import { CameraNumber, CodeSelect, StepsSelect, SURFACE_HELP as HELP, surfaceOptions, words } from "@/app/surface-fields";
 import { dialogs } from "@/app/dialogs-store";
 import { StepsButton } from "@/app/footsteps";
 import { NumberField } from "@/app/number-field";
@@ -84,6 +84,7 @@ export function PaintOptions() {
     {floor ? <><Label className="flex items-center gap-1">On walls <InfoTip text={HELP.other} /></Label><CodeSelect label="On walls" list={WALL_CODES} keep value={p.other} onValue={(other) => c.setPaint({ other })} /></> : <><Label className="flex items-center gap-1">On ground <InfoTip text={HELP.ground} /></Label><CodeSelect label="On ground" list={codesIn(FLOOR_CODES, ed.game.id)} keep value={p.other} onValue={(other) => c.setPaint({ other })} /></>}
     <Label className="flex items-center gap-1">Footsteps <InfoTip text={HELP.sound} /></Label><StepsSelect keep value={p.sound} onValue={(sound) => c.setPaint({ sound })} />
     <Label className="flex items-center gap-1">Camera <InfoTip text={HELP.camera} /></Label><CodeSelect label="Camera" list={CAMERA_CODES} keep value={p.camera} onValue={(camera) => c.setPaint({ camera })} />
+    <Label className="flex items-center gap-1">Camera no. <InfoTip text={HELP.number} /></Label><div className="flex min-w-0 gap-1"><SelectBox aria-label="Camera number of the brush" className="h-8 min-w-0 flex-1 bg-background text-foreground" value={p.number === null ? "" : p.number === 255 ? "255" : "n"} onChange={(e) => c.setPaint({ number: e.target.value === "" ? null : e.target.value === "n" ? 0 : 255 })}><option value="">Keep as it is</option><option value="255">None</option><option value="n">Number</option></SelectBox>{p.number !== null && p.number !== 255 && <NumberField className="w-20" aria-label="Camera number" value={p.number} min={0} max={254} step={1} onValue={(v) => c.setPaint({ number: Math.round(v) })} />}</div>
   </div>;
 }
 
@@ -114,7 +115,7 @@ export function CollisionPanel() {
       {!painting && <>
         {c.tool === "draw" && <div className="mt-3 shrink-0 space-y-2 rounded-lg border bg-muted/10 p-3" data-collision-drawing>
           <div className="flex items-center gap-2 text-xs font-semibold">{React.createElement(SHAPE_ICONS[c.shape.kind], { className: "size-4 text-primary" })}<span className="flex-1">Drawing a {SHAPES[c.shape.kind].label.toLowerCase()}</span></div>
-          <label className="block space-y-1.5 text-[11px] text-muted-foreground">Surface<SelectBox aria-label="Surface" className={field} value={p.type} onChange={(e) => c.setPaint({ type: e.target.value })}>{codesIn(SURFACES, ed.game.id).map((s: any) => <option key={s.key} value={s.key}>{s.title}</option>)}</SelectBox></label>
+          <label className="block space-y-1.5 text-[11px] text-muted-foreground">Surface<SelectBox aria-label="Surface" className={field} value={p.type} onChange={(e) => c.setPaint({ type: e.target.value })}>{surfaceOptions()}</SelectBox></label>
           <ShapeOptions />
         </div>}
         <SelectionCard />
@@ -161,6 +162,7 @@ export function SelectionCard() {
             <Label className="flex items-center gap-1 text-[11px]">Wall <InfoTip text={HELP.other} /></Label><CodeSelect label="Wall" list={WALL_CODES} value={row.Wall_code || 0} mixed={!same("Wall_code")} onValue={(x) => void c.setSelected({ Wall_code: x! })} />
             <Label className="flex items-center gap-1 text-[11px]">Footsteps <InfoTip text={HELP.sound} /></Label><StepsSelect value={row.Sound_code || 0} mixed={!same("Sound_code")} onValue={(x) => void c.setSelected({ Sound_code: x! })} />
             <Label className="flex items-center gap-1 text-[11px]">Camera <InfoTip text={HELP.camera} /></Label><CodeSelect label="Camera" list={CAMERA_CODES} value={row.Camera_through || 0} mixed={!same("Camera_through")} onValue={(x) => void c.setSelected({ Camera_through: x! })} />
+            <Label className="flex items-center gap-1 text-[11px]">Camera no. <InfoTip text={HELP.number} /></Label><CameraNumber value={row.camera_id ?? 255} mixed={!same("camera_id")} onValue={(x) => void c.setSelected({ camera_id: x })} />
           </div>
           {same("Floor_code") && same("Wall_code") && <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">{surfaceInfo(type!).text}</p>}
           <div className="grid grid-cols-3 gap-1 [&_button]:gap-1 [&_button]:px-1 [&_button]:text-[11px] [&_svg]:size-3.5">
@@ -257,7 +259,7 @@ export function SolidBar() {
   const c = useCollision(), { shape } = c, info = SHAPES[shape.kind], n = c.draft.length; if (c.tool !== "draw" || c.entry || c.stage) return null;
   return <div className="absolute left-1/2 top-3 flex max-w-[95%] -translate-x-1/2 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-popover px-3 py-2 text-xs shadow" data-solid-bar={shape.kind}>
     <span className="flex items-center gap-1.5 font-medium">{React.createElement(SHAPE_ICONS[shape.kind], { className: "size-4" })}Invisible {info.label.toLowerCase()}</span><span className="text-muted-foreground" data-draft={n}>{info.help} {Number.isFinite(info.points) ? `${n} of ${info.points}` : `${n} points`}</span>
-    <label className="flex items-center gap-1.5 text-muted-foreground">Surface<SelectBox aria-label="Surface" className="h-7 w-32" value={c.paint.type} onChange={(e) => c.setPaint({ type: e.target.value })}>{codesIn(SURFACES, ed.game.id).map((s: any) => <option key={s.key} value={s.key}>{s.title}</option>)}</SelectBox></label>
+    <label className="flex items-center gap-1.5 text-muted-foreground">Surface<SelectBox aria-label="Surface" className="h-7 w-32" value={c.paint.type} onChange={(e) => c.setPaint({ type: e.target.value })}>{surfaceOptions()}</SelectBox></label>
     {TALL.includes(shape.kind) && <label className="flex items-center gap-1.5 text-muted-foreground">Height<NumberField aria-label="Height" className="h-7 w-20" value={shape.height} min={1} step={100} onValue={(height) => c.setShape({ height })} /></label>}
     {shape.kind === "polygon" && <Button size="sm" variant="secondary" className="h-7" disabled={n < 3} onClick={() => void c.finish()}>Close (Enter)</Button>}
     <Button size="sm" variant="ghost" className="h-7" onClick={() => c.stop()}>Cancel</Button>

@@ -10,8 +10,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigg
 import { SelectBox } from "@/components/ui/select-box";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { collision, useCollision, type Brush, type Codes, type Stage } from "@/app/collision";
 import { Hint, SectionTitle } from "@/app/common";
+import { surfaceOptions } from "@/app/surface-fields";
 import { dialogs } from "@/app/dialogs-store";
 import { useActivityNote } from "@/app/discord-activity";
 import { ed, useEditor, type Entry } from "@/app/editor";
@@ -135,6 +137,7 @@ export function CollisionEditor({ name: first, from = [], file, close }: { name:
           {models.length > 0 && <><Materials models={models} counts={counts} /><List models={models} counts={counts} /></>}
           {on && !w!.has && <p className="m-0 pt-3 text-xs leading-relaxed text-muted-foreground">Mario passes through it. Once it has a collision, its materials and surfaces are listed here.</p>}
         </aside>
+        <Grip id="collision-lists" min={220} max={38} />
         <div className="flex min-w-0 flex-1 flex-col">
           {w && <Tools w={w} picking={picking} setPicking={setPicking} />}
           <div className="relative min-h-0 flex-1 bg-[#1d1f23]"><div ref={box} className={cn("absolute inset-0", c.tool !== "paint" && c.tool !== "draw" && "cursor-grab active:cursor-grabbing")} />
@@ -143,11 +146,12 @@ export function CollisionEditor({ name: first, from = [], file, close }: { name:
           </div>
           <div className="flex h-8 shrink-0 items-center gap-x-4 overflow-hidden whitespace-nowrap border-t px-3 text-[11px] text-muted-foreground">{c.tool === "paint" ? <><span>Right button: turn the model</span><span>Alt + click: take what a surface has</span><span>[ and ]: size of the round brush</span></> : c.tool === "draw" ? <><span>Click: a corner of the shape</span><span>Right click: take back the last one</span><span>Drag: turn the model</span></> : <><span>Drag: turn the model</span><span>Shift + click: choose more</span><span>Shift + drag: choose an area</span><span>W, E, R: move, turn, scale</span></>}<span>Wheel: zoom</span></div>
         </div>
+        <Grip id="collision-side" of="after" min={240} max={38} />
         <aside className="flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto border-l p-3" data-collision-side>
           {on && <>
             {!w!.has && w!.main && c.tool !== "draw" && <><SectionTitle className="mt-0">Give it a collision</SectionTitle><ObjectCollision key={w!.name} name={w!.name} from={w!.from} inside close={(to) => { if (typeof to === "string") void (to === w!.name ? w!.update() : w!.load(to, { keep: true })).then(() => { if (w!.has) c.select(); }); }} /></>}
             {w!.has && c.tool === "paint" && <div><SectionTitle className="mt-0">{c.by === "steps" ? "Footsteps to paint" : "Surface to paint"}</SectionTitle><RadiusField range={[step, Math.max(step * 10, Math.round(size * 1.5)), step]} className="mb-3" /><Palette counts={counts} /><PaintOptions /></div>}
-            {c.tool === "draw" && <div data-collision-drawing><div className="mb-2 flex items-center gap-2 text-xs font-semibold">{React.createElement(SHAPE_ICONS[c.shape.kind], { className: "size-4 text-muted-foreground" })}Drawing a {SHAPES[c.shape.kind].label.toLowerCase()}</div><label className="mb-3 block space-y-1.5 text-[11px] text-muted-foreground">Surface<SelectBox aria-label="Surface" className="h-8 w-full" value={c.paint.type} onChange={(e) => c.setPaint({ type: e.target.value })}>{codesIn(SURFACES, ed.game.id).map((s: any) => <option key={s.key} value={s.key}>{s.title}</option>)}</SelectBox></label><ShapeOptions /></div>}
+            {c.tool === "draw" && <div data-collision-drawing><div className="mb-2 flex items-center gap-2 text-xs font-semibold">{React.createElement(SHAPE_ICONS[c.shape.kind], { className: "size-4 text-muted-foreground" })}Drawing a {SHAPES[c.shape.kind].label.toLowerCase()}</div><label className="mb-3 block space-y-1.5 text-[11px] text-muted-foreground">Surface<SelectBox aria-label="Surface" className="h-8 w-full" value={c.paint.type} onChange={(e) => c.setPaint({ type: e.target.value })}>{surfaceOptions()}</SelectBox></label><ShapeOptions /></div>}
             {w!.has && c.tool !== "paint" && c.tool !== "draw" && <div className="-mt-3"><SelectionCard /><Highlight /></div>}
             {w!.has && <Whole w={w!} />}
           </>}

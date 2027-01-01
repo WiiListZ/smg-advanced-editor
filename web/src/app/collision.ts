@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { toast } from "sonner";
-import { surfaceInfo, surfaceKey, codesOf, codesOfType, setShownBy, shownBy, typesOf, SURFACE } from "../../js/editor/collision-colors.js";
+import { changeTitle, surfaceInfo, surfaceKey, codesOf, codesOfType, setShownBy, shownBy, typesOf, SURFACE } from "../../js/editor/collision-colors.js";
 import { COLLISION_SHAPES, buildCollisionShape, appendTriangles, deleteTriangles, flipTriangles, isNothing } from "../../js/editor/collision-shapes.js";
 import { materialsUnder } from "../../js/editor/collision-materials.js";
 import { editCollision } from "../../js/core/edit-collision.js";
@@ -15,7 +15,7 @@ import { newEditKey } from "./fields";
 
 export type Brush = "single" | "radius" | "fill" | "plane" | "material";
 export type Shape = "triangle" | "rectangle" | "wall" | "box" | "cylinder" | "sphere" | "polygon";
-export type Codes = Partial<Record<"Floor_code" | "Wall_code" | "Sound_code" | "Camera_through", number>>;
+export type Codes = Partial<Record<"Floor_code" | "Wall_code" | "Sound_code" | "Camera_through" | "camera_id", number>>;
 /** Triangles of one model, as they are at one of its places in the galaxy. */
 export interface Group { asset: any; entry: any; matrix: THREE.Matrix4; tris: number[]; verts?: Float32Array }
 type Pick = { asset: any; entry: any; matrix: THREE.Matrix4; tri: number; point: THREE.Vector3; normal: THREE.Vector3; face: THREE.Vector3 };
@@ -30,7 +30,7 @@ const normalOf = (v: Float32Array, t: number, out: THREE.Vector3) => { const i =
 const cut = (v: Float32Array, t: number, m: THREE.Matrix4 | null) => [0, 1, 2].map((k) => { const p = new THREE.Vector3(v[t * 9 + k * 3], v[t * 9 + k * 3 + 1], v[t * 9 + k * 3 + 2]); return (m ? p.applyMatrix4(m) : p).toArray(); });
 
 /** How the step of a change is called. */
-export const materialsLabel = (list: { mat: any }[], type: string) => `${surfaceInfo(type).title}${type[0] === "S" ? " footsteps" : ""} on ${list.length === 1 ? list[0].mat.name : `${list.length} materials`}`;
+export const materialsLabel = (list: { mat: any }[], type: string | Partial<Codes>) => `${changeTitle(type)} on ${list.length === 1 ? list[0].mat.name : `${list.length} materials`}`;
 
 /** A model by itself, in a window of its own, in the place of the galaxy. */
 export interface Stage {
@@ -45,7 +45,7 @@ class Collision {
 
   tool: "select" | "paint" | "draw" | null = null;
   /** other: the wall code of a ground type, or the ground code of a wall type. null: left as it is. */
-  paint: { type: string; other: number | null; sound: number | null; camera: number | null; /** the footsteps in hand, when only they are painted */ step: number; brush: Brush; radius: number } = { type: "F0", other: 0, sound: null, camera: null, step: 2, brush: "single", radius: 500 };
+  paint: { type: string; other: number | null; sound: number | null; camera: number | null; /** the number of a camera */ number: number | null; /** the footsteps in hand, when only they are painted */ step: number; brush: Brush; radius: number } = { type: "F0", other: 0, sound: null, camera: null, number: null, step: 2, brush: "single", radius: 500 };
   shape: { kind: Shape; height: number; segments: number } = { kind: "box", height: 500, segments: 16 };
   draft: THREE.Vector3[] = [];
   picked: Group[] = [];
@@ -75,7 +75,7 @@ class Collision {
   get codes(): Codes {
     if (this.tool === "paint" && this.by === "steps") return { Sound_code: this.paint.step };
     const p = this.paint, s = surfaceInfo(p.type), out: Codes = { [s.part]: s.value } as Codes; if (p.other !== null) out[s.part === "Floor_code" ? "Wall_code" : "Floor_code"] = s.part === "Floor_code" ? p.other : p.other;
-    if (p.sound !== null) out.Sound_code = p.sound; if (p.camera !== null) out.Camera_through = p.camera; return out;
+    if (p.sound !== null) out.Sound_code = p.sound; if (p.camera !== null) out.Camera_through = p.camera; if (p.number !== null) out.camera_id = p.number; return out;
   }
   setPaint(patch: Partial<Collision["paint"]>) { if (patch.type && patch.type[0] !== this.paint.type[0]) patch = { other: 0, ...patch }; Object.assign(this.paint, patch); this.changed(); }
   setShape(patch: Partial<Collision["shape"]>) { Object.assign(this.shape, patch); if (patch.kind) this.draft = []; this.#showDraft(); this.changed(); }
@@ -195,8 +195,8 @@ class Collision {
   }
   /** What lies on each material of the model: { list: [{ index, mat, tris }], of: the material of each triangle }. */
   materials(asset: any) { return materialsUnder(asset, ed.library.collision(asset)); }
-  /** Everything on one or more materials gets one surface, or the same footsteps. */
-  setMaterials(list: { asset: any; mat: any; tris: number[] }[], type: string) {
+  /** Everything on one or more materials gets one surface, the same footsteps, or the same codes. */
+  setMaterials(list: { asset: any; mat: any; tris: number[] }[], type: string | Partial<Codes>) {
     const by = new Map<any, Set<number>>(); for (const m of list) { let s = by.get(m.asset); if (!s) by.set(m.asset, s = new Set()); for (const t of m.tris) s.add(t); }
     return this.setCodes([...by].map(([asset, tris]) => ({ asset, tris: [...tris] })), codesOfType(type), materialsLabel(list, type));
   }

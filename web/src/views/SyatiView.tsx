@@ -1,6 +1,7 @@
 // Code for Galaxy 2: the mod's own scripts, interactive Lua course, Syati modules, and the build that puts them in the game.
 import * as React from "react";
 import { BookOpen, FileCode2, GraduationCap, Hammer, Package } from "lucide-react";
+import { WikiButton } from "@/app/wiki";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ed, useEditor } from "@/app/editor";
@@ -45,6 +46,7 @@ export function SyatiView() {
             : "Turns Lua scripts and C++ modules into the code binary loaded by the game."}
         </span>
         <div className="flex shrink-0 items-center gap-1">
+          <WikiButton page={tab === "modules" ? "modules" : tab === "build" ? "build" : "scripts"} label="Documentation (Wiki)" className="h-7 text-xs text-muted-foreground hover:text-foreground [&_svg]:size-3.5" />
           {tab !== "learn" && <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={() => void dialogs.open("help", { tab: "tutorials", tutorial: "script" })}><BookOpen className="size-3.5" />Guides</Button>}
           {tab !== "build" && needsBuild && <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={() => go("build")}><Hammer className="size-3.5 text-amber-300" />{state === "missing" ? "Not built yet" : "Changes not built"}</Button>}
         </div>

@@ -39,7 +39,7 @@ interface Clash { a: string; b: string; places: string[]; objects: string[] }
 let compared: { key: any[]; list: Clash[] } = { key: [], list: [] };
 export const clashText = (c: Clash) => `${c.a} and ${c.b} ${[c.objects.length ? `both make the object ${c.objects.join(", ")}` : "", c.places.length ? `change the same place of the game's code (${c.places[0]}${c.places.length > 1 ? " and others" : ""})` : ""].filter(Boolean).join(" and ")}: only one of the two works.`;
 export function clashesNow() { const l: any[] = (ed.game?.scripts?.active || []).filter((f: any) => f.result.program), key = l.map((f) => f.result); if (key.length !== compared.key.length || key.some((x, i) => x !== compared.key[i])) compared = { key, list: clashes(l.map((f) => ({ name: f.name, kamek: f.result.kamek, objects: makes(f) }))) as any }; return compared.list; }
-const working = () => (ed.game?.scripts?.active || []).filter((f: any) => f.result.program).map((f: any) => { const r = f.result; return { name: f.name, text: f.text, program: r.program, uses: r.uses, kamek: r.kamek, module: r.info.module, mod: !!r.info.mod }; });
+const working = () => (ed.game?.scripts?.active || []).filter((f: any) => f.result.program).map((f: any) => { const r = f.result; return { name: f.name, text: f.text, program: r.program, uses: r.uses, requires: r.requires, kamek: r.kamek, module: r.info.module, mod: !!r.info.mod }; });
 type Files = Record<string, string>; let kept: { key: any[]; files: Files | null; stamp: string } = { key: [], files: null, stamp: "" };
 /** The module as text files, or null when the mod has no code of its own. addresses: see moduleFiles. */
 export function ownModule(addresses?: Record<string, Record<string, number>>): Files | null {

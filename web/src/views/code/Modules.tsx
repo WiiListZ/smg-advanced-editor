@@ -10,6 +10,7 @@ import { SelectBox } from "@/components/ui/select-box";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { ed, useEditor } from "@/app/editor";
 import { Empty, PanelHead, useJob } from "@/app/common";
 import { CodeBox } from "@/app/code-box";
@@ -77,6 +78,7 @@ export function OneModule({ m, again, came = false }: { m: any; again: () => voi
       {m.description && !own && <p className="m-0 border-b px-3 py-2 text-xs leading-relaxed text-muted-foreground">{m.description}{m.games.length > 0 && !m.games.some((g: string) => /^SB4/.test(g)) && <span className="block text-amber-200">It says it is not for Galaxy 2, so the build leaves it out.</span>}</p>}
       <div className="flex min-h-0 flex-1">
         <nav aria-label="Files" className="w-[210px] shrink-0 overflow-y-auto border-r p-1.5">{m.files.map((f: string) => { const x = drafts.get(`${m.path}/${f}`); return <button key={f} type="button" onClick={() => setFile(f)} title={f} className={cn("flex h-7 w-full cursor-pointer items-center gap-1.5 rounded px-2 text-left text-xs hover:bg-accent", f === file && "bg-accent")}><FileCode2 className="size-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{f}</span>{x && x.text !== x.saved && <span className="text-muted-foreground">•</span>}</button>; })}</nav>
+        <Grip id="module-files" min={130} />
         <div className="flex min-w-0 flex-1 flex-col" onKeyDownCapture={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && dirty) { e.preventDefault(); e.stopPropagation(); void save(); } }}>
           {text === null ? <div className="flex flex-1 items-center justify-center"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div> : <CodeBox key={key} value={text} lang={langOf(file)} readOnly={fixed} label={file} className="min-h-0 flex-1" onChange={(v) => { drafts.set(key, { text: v, saved: d?.saved ?? text }); redraw((n) => n + 1); }} />}
           {came && <ModuleOfMod m={m} />}{!fixed && <div className="flex h-9 shrink-0 items-center gap-2 border-t px-2 text-[11px] text-muted-foreground"><span className="flex-1 truncate">{own ? "" : dirty ? "Not saved" : "Modules are used by every mod: they are saved on their own, not with the mod."}</span>{dirty && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { drafts.delete(key); redraw((n) => n + 1); }}>Undo the changes</Button>}<Button size="sm" variant="secondary" className="h-7 text-xs" disabled={!dirty} onClick={save}><Save />Save the file</Button></div>}

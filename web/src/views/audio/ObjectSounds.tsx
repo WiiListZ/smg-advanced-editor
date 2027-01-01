@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { SelectBox } from "@/components/ui/select-box";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { Empty, Hint, PanelHead, Row, SectionTitle, useJob } from "@/app/common";
 import type { Action } from "@/app/context-actions";
 import { dialogs } from "@/app/dialogs-store";
@@ -59,7 +60,7 @@ export function ObjectList({ os, now, onPick }: { os: any; now: string | null; o
       <div className="flex flex-col gap-2 p-2 pb-1"><div className="flex gap-1.5"><div className="relative flex-1"><Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an object" className="h-8 pl-8 text-xs" aria-label="Find an object" /></div><Hint title="Another object" text="Opens the sounds of an object that has none yet."><Button size="icon" variant="outline" className="size-8 shrink-0" aria-label="Another object" data-other-object onClick={() => void other()}><Plus /></Button></Hint></div>
         <SelectBox value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Category"><option value="">Every category</option>{groupsNow().filter(([id]) => id && all.some((o) => o.group === id)).map(([id, l]) => <option key={id} value={id}>{l}</option>)}{all.some((o) => o.group === "program") && <option value="program">Shared by the program</option>}</SelectBox></div>
       <VirtualRows items={found} rowHeight={46} resetKey={`${q}|${group}`} show={found.findIndex((o) => o.name === now)} row={(o: any) => <button key={o.name} type="button" data-sound-object={o.name} onClick={() => onPick(o.name)} className={cn("flex h-[46px] w-full cursor-pointer items-center gap-2 rounded px-1.5 text-left hover:bg-accent", now === o.name && "bg-accent")}><ObjectPicture o={{ kind: "object", name: o.name }} className="h-9 w-12 shrink-0" /><span className="min-w-0 flex-1"><span className="block truncate text-xs">{o.title}</span><span className="block truncate font-mono text-[10.5px] text-muted-foreground">{o.name}</span></span></button>} />
-      <div className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{found.length} objects</div>
+      <div className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">{found.length} {found.length === 1 ? "object" : "objects"}</div>
     </div>
   );
 }
@@ -145,10 +146,12 @@ export function ObjectSounds({ name, entries = [], close }: { name: string; entr
             {os && archive && !os.table && <p className="m-0 px-2 pt-1 text-[11px] leading-relaxed text-muted-foreground">Its other sounds are chosen by its program. In Sounds you can replace their recordings.</p>}
           </div>
         </div>
+        <Grip id="object-sounds" min={220} />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className={cn("relative min-h-[140px] flex-[1_1_45%] bg-[#1d1f23]", !asset && "hidden")}><div ref={box} className="absolute inset-0 cursor-grab active:cursor-grabbing" /></div>
           {asset && <SoundLine view={view} anim={anim} anims={anims} loud={loud} asset={asset} s={s} items={here} chosen={chosen} frame={frame} free={free} edits={edits} onMenu={openMenu} onAnim={(n) => { setPicked(n); setChosen(null); listen.quiet(); setTimeout(rest, 50); }} onChoose={(i) => choose(i, false)} onMove={(i, start, end, goesOn, key) => { try { const next = place(os, doc, i, start, end, key, goesOn); if (next) setChosen(next); } catch (e) { fail(e); } }} />}
           {/* Always as high: the line of time must not move under the pointer when a sound is chosen. */}
+          {asset && <Grip id="object-sound" of="after" tall min={90} />}
           <div className={cn("min-h-0 overflow-y-auto", asset ? "h-[42%] shrink-0 border-t" : "flex-1")}>
             {item ? <Details own={() => owned(name, items)} onDelete={() => remove()} key={`${name}|${item.key.split(":").slice(0, 2).join()}`} os={os} s={s} doc={doc} name={name} item={item} anims={anims} joints={asset?.model?.joints?.map((j: any) => j.name) || []} setChosen={setChosen} fail={fail} /> : <div className="p-4 text-xs leading-relaxed text-muted-foreground">{program ? program[1] : items.length ? "Choose a sound to change it. Play an animation to hear its sounds where they are." : null}{os?.table && !os.fits(name) && <p className="mb-0 mt-2">The game keeps the sounds and effects of at most {MOST_NAMES} names, and all of them are taken: sounds can only be added to its animations.</p>}</div>}
           </div>

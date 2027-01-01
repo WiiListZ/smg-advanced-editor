@@ -5,6 +5,7 @@ import { ArrowRight, Check, Crosshair, DoorOpen, Flag as FlagIcon, Globe2, Layou
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { SectionTitle, useJob } from "@/app/common";
 import { playInDolphin } from "@/app/commands";
 import { dialogs } from "@/app/dialogs-store";
@@ -90,6 +91,7 @@ export function GameMapPage({ problems, go }: { problems: any[]; go: (tab: strin
           <Button size="icon" variant="ghost" className="size-7" aria-label="Smaller" onClick={() => scaleBy(1 / 1.2)}><Minus /></Button><Button size="sm" variant="ghost" className="h-7 text-[11px] tabular-nums" title="Show everything" onClick={() => setZoom(0)}>{Math.round(zoom * 100)}%</Button><Button size="icon" variant="ghost" className="size-7" aria-label="Bigger" onClick={() => scaleBy(1.2)}><Plus /></Button>
         </div>
       </div>
+      <Grip id="game-map" of="after" min={250} />
       <aside className="flex w-[336px] shrink-0 max-[1100px]:w-[270px] flex-col overflow-y-auto border-l" key={chosen ? ("a" in chosen ? `${chosen.a}|${chosen.b}` : chosen.galaxy) : ""}>{chosen && "a" in chosen && names.has(chosen.a) && names.has(chosen.b) ? <Between map={map} a={chosen.a} b={chosen.b} close={() => setChosen(null)} pick={setChosen} /> : chosen && "galaxy" in chosen && names.has(chosen.galaxy) ? <OneGalaxy map={map} name={chosen.galaxy} close={() => setChosen(null)} go={go} /> : <Steps map={map} start={start} seen={seen} problems={problems} go={go} pick={setChosen} />}</aside>
     </div>
   );

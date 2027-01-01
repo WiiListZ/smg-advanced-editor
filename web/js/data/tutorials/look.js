@@ -211,4 +211,35 @@ export const LOOK = [
     tips: ['It can be changed in Settings, under **Folder for missing models**. **Ask when models are missing** turns the question off.'],
     next: ['othermods'],
   },
+  {
+    id: 'screens', group: 'Screens and HUD', title: 'Change the HUD and the menus', summary: 'The counters, menus, balloons and title cards of the game: move their parts, change pictures and colours, and how they appear.', go: ['Open Screens and HUD', 'screens'],
+    parts: [
+      { title: 'Move a part', steps: [
+        ['Open **Tools** › **Screens and HUD** and choose a screen on the left.', 'They are called by what they are, with the name of the file below. With a mod open the list has its screens too; **Changed by this mod** shows only those.'],
+        ['Click something on the picture and drag it.', 'A second click on the same spot goes to what is behind. The squares change its size, the round handle turns it, the arrow keys move it by one point and by ten with `Shift`.'],
+        ['Write exact values on the right.', '**Across** and **Up** count from the part that holds it: moving a group moves everything in it.'],
+        ['The eye in the list hides a part only here, while you work. **Shown** on the right is for the game.', 'Some parts stand once for each language. You see those of the language that is chosen; the others are marked with theirs.'],
+      ] },
+      { title: 'Languages', steps: [
+        ['Choose the language above the list of screens.', 'The texts are then those the game writes, and the parts and screens that a language has of its own are shown.'],
+        ['Select a text and press **Change…** beside **The game writes**.', 'It opens the message in **Dialogue**, where every language can be written.'],
+        ['Press **Every language…** at the top right to take your changes into the other languages.', 'A list shows what was changed for one language only: places, sizes, colours, pictures, new parts, movements. Words are not ticked, because they usually differ. What is the same file for all languages is in all of them already.'],
+      ] },
+      { title: 'Pictures and colours', steps: [
+        ['Select a part with a picture and choose another one from the list.', 'The list has the pictures of the same file.'],
+        ['**Edit** paints on the picture, **Replace…** takes one from your PC.', 'Every part that shows this picture changes with it.'],
+        ['**Add** › **Your picture…** puts a new one on the screen. You can also drop it on the window.', 'The arrows below the list put a part in front of another or behind it. `Ctrl+D` makes one more.'],
+        ['Under **Colours** change **Light colour** and **Dark colour**.', 'A grey picture takes its colours from here: its light places the first, its dark places the second.'],
+      ] },
+      { title: 'How it moves', steps: [
+        ['Choose an animation below, such as Appear or Wait, and press `Space`.', 'The game plays them by name: Appear when the screen comes, Wait while it stays, End when it goes.'],
+        ['Click a part to see its keys, drag a key to change when it happens.', 'Without a part chosen there is one row for each part that moves.'],
+        ['Go to a frame and move the part, or change a value: that makes a key.', 'The diamond beside each value puts a key there or takes it away. A new movement starts from what the part was.'],
+        ['Choose how it goes through a key: **Slows down here**, **Goes through** or **Straight to the next**.', '**Length…** makes the whole animation longer or shorter.'],
+      ] },
+    ],
+    tips: ['Most texts are written by the game from its messages: change those in **Dialogue**. Here you change their font, size, place and colour.', 'Choose **The screen itself** again before changing where things always are: with an animation chosen, changes go into it.', 'A single .brlyt or .brlan opens here too: double-click it in **Files**, or drop its folder on the window.'],
+    problems: [['I moved a part and in the game it is where it was', 'An animation puts it back while it plays. Look for the part in Wait and Appear, and change it there too.'], ['The game stops when the screen appears', 'A part that the program looks for was deleted or renamed. Put it back and turn off **Shown** instead.']],
+    next: ['dialogue', 'pictures', 'files'],
+  },
 ];

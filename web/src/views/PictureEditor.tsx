@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { SelectBox } from "@/components/ui/select-box";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { Hint, Row, SectionTitle } from "@/app/common";
 import { dialogs } from "@/app/dialogs-store";
 import { useActivityNote } from "@/app/discord-activity";
@@ -72,11 +73,13 @@ export function PictureEditor({ name: first, close }: { name: string; close: () 
       </div>
       <div className="flex min-h-0 flex-1">
         <aside className="w-[204px] shrink-0 overflow-y-auto border-r p-1.5">{list.map((n) => <OneOfThem key={n} name={n} on={n === name} onClick={() => setName(n)} />)}</aside>
+        <Grip id="texture-list" min={150} max={38} />
         <div className="flex min-w-0 flex-1 flex-col">
           <Tools format={4} alone />
           <div className="min-h-0 flex-1 p-2">{s && t ? <Flat s={s} index={0} /> : <p className="m-0 py-16 text-center text-xs text-muted-foreground">Reading the pictures…</p>}</div>
           <div className="flex h-8 shrink-0 items-center gap-x-4 overflow-hidden whitespace-nowrap border-t px-3 text-[11px] text-muted-foreground"><span>Right button: move the picture</span><span>Wheel: zoom</span><span>Alt + click: take a colour</span><span>Shift + click: straight line</span><span>[ and ]: brush size</span></div>
         </div>
+        <Grip id="texture-side" of="after" min={240} max={38} />
         <aside className="flex w-[290px] shrink-0 flex-col gap-4 overflow-y-auto border-l p-3">
           {s && t && <>
             <BrushOptions s={s} index={0} alone />

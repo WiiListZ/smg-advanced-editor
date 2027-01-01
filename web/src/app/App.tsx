@@ -15,6 +15,7 @@ import { Home } from "@/views/Home";
 import { GalaxiesView } from "@/views/GalaxiesView";
 import { LevelView } from "@/views/LevelView";
 import { ModelsView } from "@/views/ModelsView";
+import { ScreensView } from "@/views/ScreensView";
 import { CutscenesView } from "@/views/CutscenesView";
 import { TextView } from "@/views/TextView";
 import { AudioView } from "@/views/AudioView";
@@ -30,7 +31,7 @@ import { tutorialHere } from "@/views/help/Tutorials";
 import { Empty } from "./common";
 import { openHome } from "./windows";
 
-const VIEWS: Record<string, React.ComponentType> = { galaxies: GalaxiesView, models: ModelsView, cutscenes: CutscenesView, text: TextView, audio: AudioView, tables: TablesView, files: FilesView, syati: SyatiView, mod: ModView, worldmap: WorldMapView, gle: GleView };
+const VIEWS: Record<string, React.ComponentType> = { galaxies: GalaxiesView, models: ModelsView, screens: ScreensView, cutscenes: CutscenesView, text: TextView, audio: AudioView, tables: TablesView, files: FilesView, syati: SyatiView, mod: ModView, worldmap: WorldMapView, gle: GleView };
 
 export function App() {
   useEditor();
@@ -38,11 +39,14 @@ export function App() {
     void ed.start();
     const block = (e: Event) => { if (!(e.target as HTMLElement)?.closest?.("input,textarea,[data-allow-menu]")) e.preventDefault(); };
     const zoom = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); };
+    // An open dialog keeps the wheel for itself and for nothing else on the page: lists that open from it are
+    // beside it in the page, and would not scroll. Nothing behind a dialog can be reached anyway.
+    const free = (e: Event) => { if (!(e as WheelEvent).ctrlKey) e.stopPropagation(); };
     const leave = (e: BeforeUnloadEvent) => { if (ed.game?.dirty) { e.preventDefault(); e.returnValue = ""; } };
     const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } };
-    window.addEventListener("keydown", onKeyDown); window.addEventListener("contextmenu", block); window.addEventListener("wheel", zoom, { passive: false }); window.addEventListener("beforeunload", leave); window.addEventListener("dragover", over); window.addEventListener("drop", onDropFiles);
+    window.addEventListener("keydown", onKeyDown); window.addEventListener("contextmenu", block); window.addEventListener("wheel", zoom, { passive: false }); window.addEventListener("beforeunload", leave); window.addEventListener("dragover", over); window.addEventListener("drop", onDropFiles); for (const t of ["wheel", "touchmove"]) document.body.addEventListener(t, free, { passive: true });
     if ((window as any).__winctl) { setTimeout(() => ed.windowAction("ready"), 50); (window as any).__closeWindow = () => void closeApp(true); ed.windowAction("ask-first"); }
-    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("contextmenu", block); window.removeEventListener("wheel", zoom); window.removeEventListener("beforeunload", leave); window.removeEventListener("dragover", over); window.removeEventListener("drop", onDropFiles); };
+    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("contextmenu", block); window.removeEventListener("wheel", zoom); window.removeEventListener("beforeunload", leave); window.removeEventListener("dragover", over); window.removeEventListener("drop", onDropFiles); for (const t of ["wheel", "touchmove"]) document.body.removeEventListener(t, free); };
   }, []);
   const under = ed.under, over = under.includes("level"), seen = over || ed.workspace === "level";
   // The tools on the screen: the open one, and before it the world map when it was opened from there.

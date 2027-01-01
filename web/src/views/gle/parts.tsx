@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SelectBox } from "@/components/ui/select-box";
 import { cn } from "@/lib/utils";
+import { Grip } from "@/app/grip";
 import { Row, useJob } from "@/app/common";
 import { ed } from "@/app/editor";
 import { Choice, Flag, ScrubNumber } from "@/app/fields";
@@ -91,12 +92,13 @@ export function Records({ table, rows = table.rows, name, title, note, add, addL
   const make = async () => { const v = await add!(); if (v) setChosen(addRow(ed.game, table, v, `New ${name}`)); };
   const move = (by: number) => { const other = rows[i + by]; if (!other) return; ed.edit(`Move ${name}`, [table], () => { const a = table.rows.indexOf(row), b = table.rows.indexOf(other); table.rows[a] = other; table.rows[b] = row; }); };
   return (
-    <div className="grid min-h-0 grid-cols-[minmax(220px,38%)_minmax(0,1fr)] items-start gap-4" data-records={name}>
-      <div className="flex flex-col rounded-md border">
+    <div className="flex min-h-0 items-start gap-4" data-records={name}>
+      <div className="flex w-[38%] min-w-[220px] shrink-0 flex-col rounded-md border">
         <div className="max-h-[56vh] overflow-y-auto p-1">{rows.map((r, n) => <button key={n} type="button" data-record={n} aria-pressed={r === row} onClick={() => setChosen(r)} className={cn("flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent", r === row && "bg-accent")}>{numbered && <span className="w-5 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{n}</span>}<span className="min-w-0 flex-1"><span className="block truncate text-xs">{title(r, n)}</span>{note?.(r, n) && <span className="block truncate text-[11px] text-muted-foreground">{note(r, n)}</span>}</span></button>)}{!rows.length && <p className="m-0 px-3 py-6 text-center text-xs text-muted-foreground">{empty}</p>}</div>
         {(add || row) && <div className="flex items-center gap-1 border-t p-1.5">{add && <Button size="sm" variant="outline" className="h-7 text-xs font-normal" data-new-record onClick={() => void make()}><Plus />{addLabel}</Button>}<span className="flex-1" />{order && row && <><Button size="icon" variant="ghost" className="size-7" aria-label="Move up" disabled={i <= 0} onClick={() => move(-1)}><ArrowUp /></Button><Button size="icon" variant="ghost" className="size-7" aria-label="Move down" disabled={i >= rows.length - 1} onClick={() => move(1)}><ArrowDown /></Button></>}{row && <Button size="icon" variant="ghost" className="size-7 text-destructive hover:text-destructive" aria-label="Delete" onClick={() => { const next = rows[i + 1] || rows[i - 1] || null; if (remove) return void remove(row).then((ok) => { if (ok) setChosen(next); }); setChosen(next); removeRow(ed.game, table, row, `Delete ${name}`); }}><Trash2 /></Button>}</div>}
       </div>
-      {row && <div key={table.rows.indexOf(row)} className="flex min-w-0 flex-col gap-1">{children(row, i)}</div>}
+      <Grip id="gle-records" gap={4} min={220} />
+      {row && <div key={table.rows.indexOf(row)} className="flex min-w-0 flex-1 flex-col gap-1">{children(row, i)}</div>}
     </div>
   );
 }
